@@ -1,0 +1,110 @@
+package world.life;
+
+/** Only the server mutates these records. World-specific durable character data. */
+public final class LifeState {
+    public static final int STARTING_MONEY = 5000;
+    public static final int HOME_TAX = 300;
+    public static final int CONFISCATION_LIMIT = 50000;
+    public String name = "";
+    public String sex = "";
+    public String appearance = "skin";
+    public int startAge = 18;
+    public long birthGameDay;
+    public int energy = 100;
+    public int maxEnergy = 100;
+    public int boredom = 0;
+    public long cash = STARTING_MONEY;
+    public long card = 0;
+    public long debt = 0;
+    public long lastTaxWeek = -1;
+    public long confiscationDay = -1;
+    public boolean configured;
+    public boolean starterPhoneGiven;
+    public boolean housingAttempted;
+    public boolean homeOwned;
+    public int homeX, homeY, homeZ;
+    public String homeDimension = "";
+    public int walkingSeconds, idleSeconds, activitySeconds;
+    public int restingSeconds;
+    public int phoneChargeSeconds=900;
+    public boolean tickPhone(boolean active, boolean charging) {
+        if(charging) { phoneChargeSeconds=Math.min(900,phoneChargeSeconds+10); return false; }
+        if(!active||phoneChargeSeconds<=0)return false;
+        phoneChargeSeconds--;return true;
+    }
+
+    public void configure(String displayName, String gender, int initialAge, long day) {
+        if (configured) return;
+        name = displayName;
+        sex = gender;
+        startAge = Math.clamp(initialAge, 18, 40);
+        birthGameDay = Math.max(0, day);
+        configured = true;
+    }
+    public int age(long day) {
+        return (int)Math.min(150L, startAge + Math.max(0L, day-birthGameDay)/15L);
+    }
+    public long balance() { return cash + card; }
+    public void tickSecond(boolean walking, boolean resting, boolean entertained) {
+        if (resting) {
+            if (++restingSeconds >= 3) {
+                energy = Math.min(maxEnergy, energy + 2);
+                restingSeconds = 0;
+            }
+        } else restingSeconds = 0;
+        if (walking && !resting) {
+            if (++walkingSeconds >= 60) {
+                energy = Math.max(0, energy-1);
+                walkingSeconds = 0;
+            }
+        }
+        if (entertained) {
+            idleSeconds = 0;
+            if (++activitySeconds >= 15) {
+                boredom = Math.max(0,boredom-1);
+                activitySeconds = 0;
+            }
+        } else {
+            activitySeconds = 0;
+            if (++idleSeconds >= 30) {
+                boredom = Math.min(100,boredom+1);
+                idleSeconds = 0;
+            }
+        }
+    }
+    public void restore(int amount) {
+        energy = Math.clamp(energy+amount, 0, maxEnergy);
+    }
+    public boolean debit(long amount) {
+        if (amount < 0 || amount > balance()) return false;
+        long payment = Math.min(cash, amount);
+        cash -= payment;
+        card -= amount-payment;
+        return true;
+    }
+    public long repay(long requested) {
+        long amount = Math.min(Math.min(Math.max(0, requested), debt), balance());
+        if (debit(amount)) debt -= amount;
+        if (debt < CONFISCATION_LIMIT) confiscationDay = -1;
+        return amount;
+    }
+    public long accrueTax(long day) {
+        long week = Math.max(0,day)/7;
+        if(lastTaxWeek < 0) { lastTaxWeek=week; return 0; }
+        if(week <= lastTaxWeek) return 0;
+        long unpaid=homeOwned ? (week-lastTaxWeek)*HOME_TAX : 0;
+        lastTaxWeek=week;
+        debt+=unpaid;
+        return unpaid;
+    }
+    /** Turns ownership off, not blocks in the world. */
+    public boolean updateConfiscation(long day) {
+        if (!homeOwned || debt < CONFISCATION_LIMIT) {
+            confiscationDay=-1; return false;
+        }
+        if (confiscationDay < 0) { confiscationDay=day+3; return false; }
+        if(day < confiscationDay) return false;
+        homeOwned=false; debt=0; confiscationDay=-1;
+        return true;
+    }
+}

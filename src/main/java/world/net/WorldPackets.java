@@ -1,0 +1,71 @@
+package world.net;
+
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.util.Identifier;
+
+public final class WorldPackets {
+    private WorldPackets() {}
+    public static void register() {
+        PayloadTypeRegistry.playS2C().register(Status.ID,Status.CODEC);
+        PayloadTypeRegistry.playC2S().register(Create.ID,Create.CODEC);
+        PayloadTypeRegistry.playC2S().register(Repay.ID,Repay.CODEC);
+        PayloadTypeRegistry.playC2S().register(PhoneUse.ID,PhoneUse.CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenPhone.ID,OpenPhone.CODEC);
+    }
+    private static <T extends CustomPayload> CustomPayload.Id<T> id(String path){
+        return new CustomPayload.Id<>(Identifier.of("world",path));
+    }
+    public record Status(boolean configured, String name, String sex, int age, int energy, int maxEnergy,
+                         int boredom, long cash, long card, long debt, long day, int minute,
+                         boolean homeOwned, int homeX,int homeY,int homeZ, long confiscationDay, int phoneCharge) implements CustomPayload {
+        public static final CustomPayload.Id<Status> ID=id("status");
+        public static final PacketCodec<RegistryByteBuf,Status> CODEC=new PacketCodec<>() {
+            public Status decode(RegistryByteBuf b) {
+                return new Status(b.readBoolean(),b.readString(48),b.readString(12),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt(),
+                    b.readLong(),b.readLong(),b.readLong(),b.readLong(),b.readVarInt(),b.readBoolean(),b.readInt(),b.readInt(),b.readInt(),b.readLong(),b.readVarInt());
+            }
+            public void encode(RegistryByteBuf b,Status v) {
+                b.writeBoolean(v.configured);b.writeString(v.name,48);b.writeString(v.sex,12);
+                b.writeVarInt(v.age);b.writeVarInt(v.energy);b.writeVarInt(v.maxEnergy);b.writeVarInt(v.boredom);
+                b.writeLong(v.cash);b.writeLong(v.card);b.writeLong(v.debt);b.writeLong(v.day);b.writeVarInt(v.minute);
+                b.writeBoolean(v.homeOwned);b.writeInt(v.homeX);b.writeInt(v.homeY);b.writeInt(v.homeZ);b.writeLong(v.confiscationDay);b.writeVarInt(v.phoneCharge);
+            }
+        };
+        @Override public Id<? extends CustomPayload> getId(){return ID;}
+    }
+    public record Create(String name,String sex,int age,String appearance) implements CustomPayload {
+        public static final CustomPayload.Id<Create> ID=id("create_character");
+        public static final PacketCodec<RegistryByteBuf,Create> CODEC=new PacketCodec<>() {
+            public Create decode(RegistryByteBuf b){return new Create(b.readString(48),b.readString(12),b.readVarInt(),b.readString(16));}
+            public void encode(RegistryByteBuf b,Create v){b.writeString(v.name,48);b.writeString(v.sex,12);b.writeVarInt(v.age);b.writeString(v.appearance,16);}
+        };
+        @Override public Id<? extends CustomPayload> getId(){return ID;}
+    }
+    public record Repay(long amount) implements CustomPayload {
+        public static final CustomPayload.Id<Repay> ID=id("repay");
+        public static final PacketCodec<RegistryByteBuf,Repay> CODEC=new PacketCodec<>(){
+            public Repay decode(RegistryByteBuf b){return new Repay(b.readLong());}
+            public void encode(RegistryByteBuf b,Repay v){b.writeLong(v.amount);}
+        };
+        @Override public Id<? extends CustomPayload> getId(){return ID;}
+    }
+    public record PhoneUse(boolean charge) implements CustomPayload{
+        public static final CustomPayload.Id<PhoneUse> ID=id("phone_use");
+        public static final PacketCodec<RegistryByteBuf,PhoneUse> CODEC=new PacketCodec<>(){
+            public PhoneUse decode(RegistryByteBuf b){return new PhoneUse(b.readBoolean());}
+            public void encode(RegistryByteBuf b,PhoneUse v){b.writeBoolean(v.charge);}
+        };
+        @Override public Id<? extends CustomPayload> getId(){return ID;}
+    }
+    public record OpenPhone() implements CustomPayload{
+        public static final CustomPayload.Id<OpenPhone> ID=id("open_phone");
+        public static final PacketCodec<RegistryByteBuf,OpenPhone> CODEC=new PacketCodec<>(){
+            public OpenPhone decode(RegistryByteBuf b){return new OpenPhone();}
+            public void encode(RegistryByteBuf b,OpenPhone v){}
+        };
+        @Override public Id<? extends CustomPayload> getId(){return ID;}
+    }
+}
