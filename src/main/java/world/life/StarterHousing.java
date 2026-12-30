@@ -38,6 +38,29 @@ public final class StarterHousing {
             p.sendMessage(Text.literal("Твой стартовый дом готов. Налоги начисляются раз в неделю."),false);
             return true;
         }
+        // Fallback: prepare a raised plot rather than require naturally flat terrain.
+        for(int radius=48;radius<=256;radius+=16){
+            for(int side=0;side<4;side++){
+                int x=spawn.getX()+(side==0?radius:side==1?-radius:0);
+                int z=spawn.getZ()+(side==2?radius:side==3?-radius:0);
+                if(store.hasHouseNear(x,z))continue;
+                int y=world.getBottomY()+5;
+                for(int a=-1;a<=8;a++)for(int b=-1;b<=8;b++)
+                    y=Math.max(y,world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x+a,z+b));
+                if(y+7>=world.getTopY())continue;
+                for(int a=0;a<=7;a++)for(int b=0;b<=7;b++){
+                    int ground=world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x+a,z+b);
+                    for(int h=ground;h<y;h++)set(world,x+a,h,z+b,Blocks.COBBLESTONE.getDefaultState());
+                }
+                build(world,x,y,z,random);
+                data.homeOwned=true;data.homeX=x;data.homeY=y;data.homeZ=z;data.homeDimension="minecraft:overworld";
+                BlockPos interior=new BlockPos(x+3,y+1,z+4);
+                p.teleport(world,interior.getX()+0.5,interior.getY(),interior.getZ()+0.5,0,0);
+                p.setSpawnPoint(world.getRegistryKey(),interior,0,true,false);
+                store.save(p.getUuid());
+                return true;
+            }
+        }
         data.housingAttempted=false;
         p.sendMessage(Text.literal("Не найдена свободная ровная площадка для дома. Можно продолжать ванильную игру и повторить /world home позже."),false);
         return false;
