@@ -9,7 +9,7 @@ import java.util.Locale;
 final class LifeScreen extends Screen {
     static final String[] apps={"Профиль","Календарь","Банк","Гайды","Работа","Магазин","Видео","Клипы","Навыки"};
     static final String[] days={"Пн","Вт","Ср","Чт","Пт","Сб","Вс"};
-    static final String[] jobs={"Кассир","Дворник","Курьер","Грузчик","Бариста","Повар","Электрик","Сборщик ПК","Мастер","Кладовщик","Садовник","Офис"};
+    static final String[] jobs={"Кассир","Дворник","Курьер","Грузчик","Бариста","Повар","Электрик","Сборщик","Мастер","Кладовщик","Садовник","Офис"};
     static final int[] colors={0xff4169ae,0xffb6535b,0xff23876d,0xff9564ad,0xffb47736,0xff34809d,0xffbd4251,0xff565396,0xff3b897a};
     private int page=-1,x,y,h;
     private boolean charging;
@@ -44,6 +44,8 @@ final class LifeScreen extends Screen {
         if(s.phoneCharge()==0){line(g,"Телефон разряжен",1);line(g,"Заряди его дома",3);}
         else if(page<0){
             label(g,days[(int)(s.day()%7)]+"  /  День "+(s.day()+1),10,27,0xffbcd5df);
+            label(g,"Игры",93,27,-1);
+            if(inside(s)&&s.computer())label(g,"ПК",133,27,-1);
             for(int i=0;i<9;i++){
                 int a=x+26+i%3*51,b=y+47+i/3*43;
                 g.fill(a-11,b,a+11,b+24,colors[i]);
@@ -52,7 +54,7 @@ final class LifeScreen extends Screen {
                 g.drawCenteredTextWithShadow(textRenderer,apps[i],a,b+27,-1);
             }
         }else{
-            label(g,apps[page],10,27,0xffa6f2d6);
+            label(g,page==9?"Игры":page==10?"Домашний ПК":apps[page],10,27,0xffa6f2d6);
             switch(page){
                 case 0->{line(g,s.name(),0);line(g,"Возраст "+s.age(),1);line(g,"Энергия "+s.energy(),3);line(g,"Скука "+s.boredom(),4);
                     line(g,s.homeOwned()?"Дом  "+s.homeX()+" / "+s.homeZ():"Нет жилья",6);}
@@ -61,11 +63,13 @@ final class LifeScreen extends Screen {
                     line(g,"Карта "+s.card()+" ₴",6);line(g,"Долг "+s.debt()+" ₴",7);}
                 case 3->{String[] tips={"ПКМ по жителю для","знакомства. Работа","доступна в телефоне.","Для ответа нажми","вариант в чате.","Сон вернёт энергию.","Налог раз в неделю.","Зарядка только дома."};
                     for(int i=0;i<tips.length;i++)line(g,tips[i],i);}
-                case 4->{for(int i=0;i<6;i++)button(g,jobs[i]+" / "+jobs[i+6],i);}
-                case 5->{String[] items={"Хлеб 35","Кофе 65","Батончик 45","Энергетик 80","ПК для монтажа 12000","Редактор 400"};
+                case 4->{for(int i=0;i<12;i++){int a=x+6+i/6*73,b=y+44+i%6*21;g.fill(a,b,a+71,b+19,0xff29526a);g.drawCenteredTextWithShadow(textRenderer,jobs[i],a+35,b+5,-1);}}
+                case 5->{String[] items={"Хлеб 35","Кофе 65","Батончик 45","Энергетик 80","ПК 12000","Редактор 400"};
                     for(int i=0;i<6;i++)button(g,items[i]+" ₴",i);}
                 case 6,7->{button(g,"Смотреть ленту",0);button(g,"Снять обзор",1);button(g,"Снять влог",2);button(g,"Снять урок",3);button(g,"Мой канал",4);}
                 case 8->button(g,"Опыт по профессиям",0);
+                case 9->{for(int i=0;i<3;i++)button(g,Arcade.titles[i],i);}
+                case 10->{for(int i=3;i<6;i++)button(g,Arcade.titles[i],i-3);}
             }
         }
         label(g,charging?"Отключить":inside(s)?"Зарядить":"Зарядка дома",10,h-36,inside(s)?0xff99eacf:0xffa1aaba);
@@ -77,9 +81,18 @@ final class LifeScreen extends Screen {
         if(s==null||a<0||a>=156||b<0||b>=h)return false;
         if(b>=h-24){if(page<0&&a<78)close();else page=-1;return true;}
         if(b>=h-41){if(inside(s))charging=!charging;return true;}
+        if(page<0&&b>=22&&b<44&&s.phoneCharge()>0){
+            if(a>=126&&s.computer()&&inside(s))page=10;
+            else if(a>=85)page=9;
+            return true;
+        }
         if(s.phoneCharge()==0||b<44)return true;
         if(page<0){int i=(b-44)/43*3+Math.min(a/51,2);if(i<9)page=i;return true;}
         int i=(b-44)/21;
+        if(page>=9){
+            if(i<3&&(page==9||inside(s)&&s.computer()))client.setScreen(new Arcade(i+(page==10?3:0)));
+            return true;
+        }
         if(page==2&&i==3){
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new world.net.WorldPackets.Repay(Long.MAX_VALUE));return true;
         }

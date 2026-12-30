@@ -20,18 +20,18 @@ public final class WorldPackets {
     }
     public record Status(boolean configured, String name, String sex, int age, int energy, int maxEnergy,
                          int boredom, long cash, long card, long debt, long day, int minute,
-                         boolean homeOwned, int homeX,int homeY,int homeZ, long confiscationDay, int phoneCharge) implements CustomPayload {
+                         boolean homeOwned, int homeX,int homeY,int homeZ, long confiscationDay, int phoneCharge, boolean computer) implements CustomPayload {
         public static final CustomPayload.Id<Status> ID=id("status");
         public static final PacketCodec<RegistryByteBuf,Status> CODEC=new PacketCodec<>() {
             public Status decode(RegistryByteBuf b) {
                 return new Status(b.readBoolean(),b.readString(48),b.readString(12),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt(),
-                    b.readLong(),b.readLong(),b.readLong(),b.readLong(),b.readVarInt(),b.readBoolean(),b.readInt(),b.readInt(),b.readInt(),b.readLong(),b.readVarInt());
+                    b.readLong(),b.readLong(),b.readLong(),b.readLong(),b.readVarInt(),b.readBoolean(),b.readInt(),b.readInt(),b.readInt(),b.readLong(),b.readVarInt(),b.readBoolean());
             }
             public void encode(RegistryByteBuf b,Status v) {
                 b.writeBoolean(v.configured);b.writeString(v.name,48);b.writeString(v.sex,12);
                 b.writeVarInt(v.age);b.writeVarInt(v.energy);b.writeVarInt(v.maxEnergy);b.writeVarInt(v.boredom);
                 b.writeLong(v.cash);b.writeLong(v.card);b.writeLong(v.debt);b.writeLong(v.day);b.writeVarInt(v.minute);
-                b.writeBoolean(v.homeOwned);b.writeInt(v.homeX);b.writeInt(v.homeY);b.writeInt(v.homeZ);b.writeLong(v.confiscationDay);b.writeVarInt(v.phoneCharge);
+                b.writeBoolean(v.homeOwned);b.writeInt(v.homeX);b.writeInt(v.homeY);b.writeInt(v.homeZ);b.writeLong(v.confiscationDay);b.writeVarInt(v.phoneCharge);b.writeBoolean(v.computer);
             }
         };
         @Override public Id<? extends CustomPayload> getId(){return ID;}

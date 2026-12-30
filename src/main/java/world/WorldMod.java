@@ -175,6 +175,6 @@ public final class WorldMod implements ModInitializer {
     private static int minute(MinecraftServer server){return (int)((Math.floorMod(server.getOverworld().getTimeOfDay(),24000L)*1440L/24000L+360)%1440L);}
     private static void send(MinecraftServer server,ServerPlayerEntity player,LifeState s){
         if(!ServerPlayNetworking.canSend(player,WorldPackets.Status.ID))return;
-        ServerPlayNetworking.send(player,new WorldPackets.Status(s.configured,s.name,s.sex,s.age(gameDay(server)),s.energy,s.maxEnergy,s.boredom,s.cash,s.card,s.debt,gameDay(server),minute(server),s.homeOwned,s.homeX,s.homeY,s.homeZ,s.confiscationDay,s.phoneChargeSeconds));
+        ServerPlayNetworking.send(player,new WorldPackets.Status(s.configured,s.name,s.sex,s.age(gameDay(server)),s.energy,s.maxEnergy,s.boredom,s.cash,s.card,s.debt,gameDay(server),minute(server),s.homeOwned,s.homeX,s.homeY,s.homeZ,s.confiscationDay,s.phoneChargeSeconds,s.computer));
     }
 }

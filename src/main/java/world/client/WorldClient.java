@@ -42,7 +42,7 @@ public final class WorldClient implements ClientModInitializer {
     private void renderHud(DrawContext g){
         MinecraftClient mc=MinecraftClient.getInstance();
         var s=status;
-        if(mc.currentScreen instanceof LifeScreen||s==null||!s.configured()||mc.player==null||mc.options.hudHidden)return;
+        if(mc.currentScreen instanceof LifeScreen||mc.currentScreen instanceof Arcade||s==null||!s.configured()||mc.player==null||mc.options.hudHidden)return;
         int w=145,h=78,x=mc.getWindow().getScaledWidth()-w-7,y=mc.getWindow().getScaledHeight()-h-7;
         if(x<0||y<0)return;
         g.fill(x,y,x+w,y+h,0xc910161e);
