@@ -58,6 +58,29 @@ final class Activities {
         CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("jobstep")
             .then(argument("token",IntegerArgumentType.integer(0)).then(argument("button",IntegerArgumentType.integer(0,11))
                 .executes(ctx->step(ctx.getSource().getPlayerOrThrow(),IntegerArgumentType.getInteger(ctx,"token"),IntegerArgumentType.getInteger(ctx,"button")))))));
+        CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("worldbank")
+            .then(literal("history").executes(ctx->{
+                var p=ctx.getSource().getPlayerOrThrow();
+                var s=store.get().get(p.getUuid());
+                if(!bankAccess(p,s))return 0;
+                say(p,"Карта № "+Integer.toUnsignedString(p.getUuid().hashCode())+" • "+s.card+" ₴");
+                s.ledger.forEach(line->say(p,line));return 1;
+            }))
+            .then(literal("send").then(argument("player",com.mojang.brigadier.arguments.StringArgumentType.word())
+                .then(argument("amount",IntegerArgumentType.integer(1,1000000)).executes(ctx->{
+                    var p=ctx.getSource().getPlayerOrThrow();
+                    var s=store.get().get(p.getUuid());
+                    if(!bankAccess(p,s))return 0;
+                    String username=com.mojang.brigadier.arguments.StringArgumentType.getString(ctx,"player");
+                    var other=ctx.getSource().getServer().getPlayerManager().getPlayer(username);
+                    if(other==null||other==p){say(p,"Выбери другого игрока в сети.");return 0;}
+                    LifeState target=store.get().get(other.getUuid());
+                    int amount=IntegerArgumentType.getInteger(ctx,"amount");
+                    if(!target.configured||!s.transferTo(target,amount)){say(p,"Проверь баланс и наличие счёта у получателя.");return 0;}
+                    store.get().save(p.getUuid());store.get().save(other.getUuid());
+                    say(p,"Отправлено "+amount+" ₴ игроку "+other.getGameProfile().getName());
+                    say(other,"Перевод от "+p.getGameProfile().getName()+" • +"+amount+" ₴");return 1;
+                }))))));
         UseEntityCallback.EVENT.register((player,w,hand,entity,hit)->{
             if(!(entity instanceof VillagerEntity v)||player.isSneaking()||hand!=Hand.MAIN_HAND)return ActionResult.PASS;
             if(player instanceof ServerPlayerEntity p){
@@ -150,6 +173,11 @@ final class Activities {
         if(gain>0){s.goodConversations++;s.boredom=Math.max(0,s.boredom-2-LifeState.rank(s.goodConversations));}
         store.get().save(p.getUuid());dialog(p,v,s,name,phrase);return 1;
     }
+    private boolean bankAccess(ServerPlayerEntity p,LifeState s){
+        if(!s.configured||s.phoneChargeSeconds<=0||(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE)))return false;
+        if(!s.account){say(p,"Сначала открой счёт.");return false;}
+        return true;
+    }
     private int employment(ServerPlayerEntity p,int code){
         LifeState s=store.get().get(p.getUuid());
         if(!s.configured||s.phoneChargeSeconds<=0||(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE)))return 0;
@@ -174,8 +202,8 @@ final class Activities {
             case 2->{
                 if(i==0){s.account=true;say(p,"Счёт открыт. Карта № "+Integer.toUnsignedString(p.getUuid().hashCode()));}
                 else if(!s.account)say(p,"Сначала открой счёт.");
-                else if(i==1&&s.cash>=500){s.cash-=500;s.card+=500;say(p,"На карту внесено 500 ₴");}
-                else if(i==2&&s.card>=500){s.card-=500;s.cash+=500;say(p,"Снято 500 ₴");}
+                else if(i==1&&s.cash>=500){s.cash-=500;s.card+=500;s.record("+500 ₴   Пополнение");say(p,"На карту внесено 500 ₴");}
+                else if(i==2&&s.card>=500){s.card-=500;s.cash+=500;s.record("−500 ₴   Снятие");say(p,"Снято 500 ₴");}
                 else say(p,"Недостаточно средств.");
             }
             case 4->{

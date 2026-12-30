@@ -112,9 +112,22 @@ public final class LifeState {
         card -= amount-payment;
         return true;
     }
+    public java.util.List<String> ledger=new java.util.ArrayList<>();
+    public void record(String line){
+        ledger.add(0,line);
+        while(ledger.size()>20)ledger.remove(ledger.size()-1);
+    }
+    public boolean transferTo(LifeState recipient,long amount){
+        if(recipient==this||!account||!recipient.account||amount<=0||amount>card||amount>1000000)return false;
+        if(recipient.card>Long.MAX_VALUE-amount)return false;
+        card-=amount;recipient.card+=amount;
+        record("−"+amount+" ₴   "+recipient.name);
+        recipient.record("+"+amount+" ₴   "+name);
+        return true;
+    }
     public long repay(long requested) {
         long amount = Math.min(Math.min(Math.max(0, requested), debt), balance());
-        if (debit(amount)){ debt -= amount;if(amount>0&&debt==0)completedPayments++; }
+        if (debit(amount)){ debt -= amount;if(amount>0){record("−"+amount+" ₴   Погашение");if(debt==0)completedPayments++;} }
         if (debt < CONFISCATION_LIMIT) confiscationDay = -1;
         return amount;
     }

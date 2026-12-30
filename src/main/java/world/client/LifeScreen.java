@@ -60,7 +60,7 @@ final class LifeScreen extends Screen {
                     line(g,s.homeOwned()?"Дом  "+s.homeX()+" / "+s.homeZ():"Нет жилья",6);}
                 case 1->{for(int i=0;i<7;i++)line(g,days[i]+"   "+(s.day()/7*7+i+1)+(i==s.day()%7?"   Сегодня":""),i);}
                 case 2->{button(g,"Открыть счёт",0);button(g,"Внести 500",1);button(g,"Снять 500",2);button(g,"Оплатить долг",3);
-                    line(g,"Карта "+s.card()+" ₴",6);line(g,"Долг "+s.debt()+" ₴",7);}
+                    button(g,"Перевести игроку",4);button(g,"История операций",5);line(g,"Карта "+s.card()+" ₴",9);line(g,"Долг "+s.debt()+" ₴",10);}
                 case 3->{String[] tips={"ПКМ по жителю для","знакомства. Работа","доступна в телефоне.","На задание 90 секунд.","Допустимы 2 ошибки.","Сон вернёт энергию.","Налог раз в неделю.","Зарядка только дома."};
                     for(int i=0;i<tips.length;i++)line(g,tips[i],i);}
                 case 4->{button(g,"Трудовой договор",6);for(int i=0;i<12;i++){int a=x+6+i/6*73,b=y+44+i%6*21;g.fill(a,b,a+71,b+19,0xff29526a);g.drawCenteredTextWithShadow(textRenderer,jobs[i],a+35,b+5,-1);}}
@@ -93,6 +93,9 @@ final class LifeScreen extends Screen {
             if(i<3&&page==9)client.setScreen(new Arcade(i));
             return true;
         }
+        if(page==2&&i==4){client.setScreen(new TransferScreen());return true;}
+        if(page==2&&i==5){client.getNetworkHandler().sendChatCommand("worldbank history");close();return true;}
+        if(page==2&&i>5)return true;
         if(page==2&&i==3){
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new world.net.WorldPackets.Repay(Long.MAX_VALUE));return true;
         }
