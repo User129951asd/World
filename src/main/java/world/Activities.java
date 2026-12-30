@@ -15,9 +15,8 @@ import static net.minecraft.server.command.CommandManager.*;
 
 final class Activities {
     private final Supplier<LifeStore> store;
-    private final Map<UUID,Task> tasks=new HashMap<>();
+    private final Map<UUID,ShiftGame> tasks=new HashMap<>();
     private final Random rand=new Random();
-    private record Task(int job,int answer,long expires,int stage){}
     private static final String[] jobs={"Кассир","Дворник","Курьер","Грузчик","Бариста","Повар","Электрик","Сборщик ПК","Мастер","Кладовщик","Садовник","Офис"};
     private static final String[] names={"Виктор","Лена","Аня","Лев","Ира","Саша","Никита","София","Марк","Олег","Лиза","Артём","Даша","Яна","Роман","Люба","Илья","Максим","Алина","Вероника"};
     private static final String[] moods={"Обожаю прогулки.","Сегодня много работы.","Люблю снимать видео.","Думаю обновить ПК."};
@@ -26,12 +25,12 @@ final class Activities {
     private void say(ServerPlayerEntity p,String s){p.sendMessage(Text.literal(s),false);}
     void register(){
         CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("life")
-            .then(argument("app",IntegerArgumentType.integer(2,9)).then(argument("slot",IntegerArgumentType.integer(0,11)).executes(ctx->{
+            .then(argument("app",IntegerArgumentType.integer(2,8)).then(argument("slot",IntegerArgumentType.integer(0,11)).executes(ctx->{
                 var p=ctx.getSource().getPlayerOrThrow();
                 var s=store.get().get(p.getUuid());
                 int app=IntegerArgumentType.getInteger(ctx,"app"),i=IntegerArgumentType.getInteger(ctx,"slot");
                 if(!s.configured)return 0;
-                if(app!=9&&(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE)||s.phoneChargeSeconds<=0))return 0;
+                if((!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE)||s.phoneChargeSeconds<=0))return 0;
                 run(p,s,app,i);
                 store.get().save(p.getUuid());return 1;
             })))));
@@ -55,6 +54,10 @@ final class Activities {
                 .executes(ctx->inbox(ctx.getSource().getPlayerOrThrow(),IntegerArgumentType.getInteger(ctx,"index"),IntegerArgumentType.getInteger(ctx,"reply")))))));
         CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("employment")
             .then(argument("action",IntegerArgumentType.integer(0,14)).executes(ctx->employment(ctx.getSource().getPlayerOrThrow(),IntegerArgumentType.getInteger(ctx,"action"))))));
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((h,server)->tasks.remove(h.player.getUuid()));
+        CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("jobstep")
+            .then(argument("token",IntegerArgumentType.integer(0)).then(argument("button",IntegerArgumentType.integer(0,11))
+                .executes(ctx->step(ctx.getSource().getPlayerOrThrow(),IntegerArgumentType.getInteger(ctx,"token"),IntegerArgumentType.getInteger(ctx,"button")))))));
         UseEntityCallback.EVENT.register((player,w,hand,entity,hit)->{
             if(!(entity instanceof VillagerEntity v)||player.isSneaking()||hand!=Hand.MAIN_HAND)return ActionResult.PASS;
             if(player instanceof ServerPlayerEntity p){
@@ -175,19 +178,10 @@ final class Activities {
                 else if(i==2&&s.card>=500){s.card-=500;s.cash+=500;say(p,"Снято 500 ₴");}
                 else say(p,"Недостаточно средств.");
             }
-            case 4->challenge(p,s,i,0,now);
-            case 9->{
-                Task t=tasks.remove(p.getUuid());
-                if(t==null||now>t.expires||t.answer!=i){say(p,"Задание не выполнено. Попробуй снова.");return;}
+            case 4->{
                 if(s.energy<4){say(p,"Нужно отдохнуть.");return;}
-                if(t.stage<2){challenge(p,s,t.job,t.stage+1,now);return;}
-                int pay=150+t.job*12+Math.min(300,s.skills[t.job]*5);
-                pay+=10*LifeState.rank(s.progress()[4]);
-                s.skills[t.job]++;s.cash+=pay;s.energy-=4;
-                say(p,jobs[t.job]+" • Задание завершено. +"+pay+" ₴");
-                long calendar=p.getServer().getOverworld().getTimeOfDay();
-                String progress=s.career.credit(s,t.job,calendar/24000,(int)((calendar/1000+6)%24));
-                if(!progress.isEmpty())say(p,progress);
+                ShiftGame game=new ShiftGame(i,now,rand);
+                tasks.put(p.getUuid(),game);show(p,game);
             }
             case 5->{
                 int[] cost={35,65,45,80,12000,400,350,900};
@@ -227,20 +221,33 @@ final class Activities {
             case 8->net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p,new world.net.WorldPackets.Skills(s.progress(),s.skills));
         }
     }
-    private void challenge(ServerPlayerEntity p,LifeState s,int job,int stage,long now){
-        if(s.energy<4){say(p,"Нужно отдохнуть.");return;}
-        int a=rand.nextInt(3,13),b=rand.nextInt(2,8);
-        String[] questions={"Сдача с 100 за "+a+" товаров по "+b,"На "+a+" улицах по "+b+" урн. Всего","Путь "+a+" км туда и столько же обратно. Всего","В "+a+" коробках по "+b+" кг. Общий вес","На "+a+" чашек по 2 порции. Сколько порций","Нужно "+a+" порций и ещё "+b+". Всего","Из 20 ламп "+b+" неисправны. Работает","Нужно "+a+" комплектов по 2 планки ОЗУ. Всего","Было "+a+" заказов, пришло ещё "+b+". Всего","Приняли "+a*b+" единиц по "+b+" в ящике. Ящиков","На "+a+" клумб по "+b+" цветов. Всего","Из 30 документов готово "+a+". Осталось"};
-        int answer=new int[]{100-a*b,a*b,a*2,a*b,a*2,a+b,20-b,a*2,a+b,a,a*b,30-a}[job];
-        int slot=rand.nextInt(3);
-        tasks.put(p.getUuid(),new Task(job,slot,now+600,stage));
-        say(p,jobs[job]+" • "+(stage+1)+"/3 • "+questions[job]+"?");
-        MutableText options=Text.literal("Нажми в чате ");
-        for(int j=0;j<3;j++){
-            int choice=j;
-            options.append(Text.literal("  [ "+(answer+j-slot)+" ]  ").styled(style->style.withColor(Formatting.AQUA)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,"/life 9 "+choice))));
+    private void show(ServerPlayerEntity p,ShiftGame game){
+        String data=game==null?"":new com.google.gson.Gson().toJson(game.view());
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p,new world.net.WorldPackets.WorkOrder(data));
+    }
+    private int step(ServerPlayerEntity p,int token,int button){
+        UUID id=p.getUuid();
+        ShiftGame t=tasks.get(id);
+        if(t==null||!p.isAlive()||p.isSpectator())return 0;
+        LifeState s=store.get().get(id);
+        switch(t.click(token,button,p.getServer().getOverworld().getTime())){
+            case IGNORE->{return 0;}
+            case CONTINUE->{show(p,t);return 1;}
+            case FAIL->{tasks.remove(id);show(p,null);say(p,"Лимит времени или ошибок исчерпан.");return 0;}
+            case PAID->{
+                tasks.remove(id);show(p,null);
+                if(s.energy<4){say(p,"Недостаточно энергии.");return 0;}
+                int pay=150+t.job*12+Math.min(300,s.skills[t.job]*5);
+                pay+=10*LifeState.rank(s.progress()[4]);
+                s.skills[t.job]++;s.cash+=pay;s.energy-=4;
+                say(p,jobs[t.job]+" • Задание завершено. +"+pay+" ₴");
+                long calendar=p.getServer().getOverworld().getTimeOfDay();
+                String progress=s.career.credit(s,t.job,calendar/24000,(int)((calendar/1000+6)%24));
+                if(!progress.isEmpty())say(p,progress);
+
+                store.get().save(id);
+            }
         }
-        p.sendMessage(options,false);
+        return 1;
     }
 }

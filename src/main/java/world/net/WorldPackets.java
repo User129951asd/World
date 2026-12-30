@@ -9,6 +9,7 @@ import net.minecraft.util.Identifier;
 public final class WorldPackets {
     private WorldPackets() {}
     public static void register() {
+        PayloadTypeRegistry.playS2C().register(WorkOrder.ID,WorkOrder.CODEC);
         PayloadTypeRegistry.playS2C().register(Contract.ID,Contract.CODEC);
         PayloadTypeRegistry.playS2C().register(Skills.ID,Skills.CODEC);
         PayloadTypeRegistry.playS2C().register(Desktop.ID,Desktop.CODEC);
@@ -119,6 +120,15 @@ public final class WorldPackets {
         public static final PacketCodec<RegistryByteBuf,Contract> CODEC=new PacketCodec<>(){
             public Contract decode(RegistryByteBuf b){return new Contract(b.readString(2048),b.readString(256),b.readLong(),b.readInt());}
             public void encode(RegistryByteBuf b,Contract v){b.writeString(v.data,2048);b.writeString(v.feedback,256);b.writeLong(v.day);b.writeInt(v.hour);}
+        };
+        public Id<? extends CustomPayload> getId(){return ID;}
+    }
+
+    public record WorkOrder(String data) implements CustomPayload {
+        public static final CustomPayload.Id<WorkOrder> ID=id("order");
+        public static final PacketCodec<RegistryByteBuf,WorkOrder> CODEC=new PacketCodec<>(){
+            public WorkOrder decode(RegistryByteBuf b){return new WorkOrder(b.readString(4096));}
+            public void encode(RegistryByteBuf b,WorkOrder v){b.writeString(v.data,4096);}
         };
         public Id<? extends CustomPayload> getId(){return ID;}
     }
