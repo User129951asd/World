@@ -45,7 +45,7 @@ final class LifeScreen extends Screen {
         else if(page<0){
             label(g,days[(int)(s.day()%7)]+"  /  День "+(s.day()+1),10,27,0xffbcd5df);
             label(g,"Игры",93,27,-1);
-            if(inside(s)&&s.computer())label(g,"ПК",133,27,-1);
+            
             for(int i=0;i<9;i++){
                 int a=x+26+i%3*51,b=y+47+i/3*43;
                 g.fill(a-11,b,a+11,b+24,colors[i]);
@@ -65,11 +65,10 @@ final class LifeScreen extends Screen {
                     for(int i=0;i<tips.length;i++)line(g,tips[i],i);}
                 case 4->{for(int i=0;i<12;i++){int a=x+6+i/6*73,b=y+44+i%6*21;g.fill(a,b,a+71,b+19,0xff29526a);g.drawCenteredTextWithShadow(textRenderer,jobs[i],a+35,b+5,-1);}}
                 case 5->{String[] items={"Хлеб 35","Кофе 65","Батончик 45","Энергетик 80","ПК 12000","Редактор 400"};
-                    for(int i=0;i<6;i++)button(g,items[i]+" ₴",i);}
+                    for(int i=0;i<6;i++)button(g,items[i]+" ₴",i);button(g,"Стол ПК 350 ₴",6);}
                 case 6,7->{button(g,"Смотреть ленту",0);button(g,"Снять обзор",1);button(g,"Снять влог",2);button(g,"Снять урок",3);button(g,"Мой канал",4);}
                 case 8->button(g,"Опыт по профессиям",0);
                 case 9->{for(int i=0;i<3;i++)button(g,Arcade.titles[i],i);}
-                case 10->{for(int i=3;i<6;i++)button(g,Arcade.titles[i],i-3);}
             }
         }
         if(page<0&&s.phoneCharge()>0)label(g,"Чаты",116,h-36,-1);
@@ -83,20 +82,20 @@ final class LifeScreen extends Screen {
         if(b>=h-24){if(page<0&&a<78)close();else page=-1;return true;}
         if(b>=h-41){if(page<0&&a>=108&&s.phoneCharge()>0){client.getNetworkHandler().sendChatCommand("inbox 0 0");return true;}if(inside(s))charging=!charging;return true;}
         if(page<0&&b>=22&&b<44&&s.phoneCharge()>0){
-            if(a>=126&&s.computer()&&inside(s))page=10;
-            else if(a>=85)page=9;
+            if(a>=85)page=9;
             return true;
         }
         if(s.phoneCharge()==0||b<44)return true;
         if(page<0){int i=(b-44)/43*3+Math.min(a/51,2);if(i<9)page=i;return true;}
         int i=(b-44)/21;
         if(page>=9){
-            if(i<3&&(page==9||inside(s)&&s.computer()))client.setScreen(new Arcade(i+(page==10?3:0)));
+            if(i<3&&page==9)client.setScreen(new Arcade(i));
             return true;
         }
         if(page==2&&i==3){
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new world.net.WorldPackets.Repay(Long.MAX_VALUE));return true;
         }
+        if(page==4&&i>=6)return true;
         if(page==4&&a>=78)i+=6;
         if(page==2||page>=4){
             client.getNetworkHandler().sendChatCommand("life "+page+" "+i);

@@ -40,6 +40,7 @@ public final class WorldMod implements ModInitializer {
         }
     };
     private LifeStore store;
+    private final Workstations workstations=new Workstations(()->store);
     private final Map<UUID,Vec3d> lastPositions=new HashMap<>();
     private final Set<UUID> sleeping=new HashSet<>();
     private int ticks;
@@ -48,7 +49,8 @@ public final class WorldMod implements ModInitializer {
     @Override public void onInitialize(){
         Registry.register(Registries.ITEM,Identifier.of("world","phone"),PHONE);
         WorldPackets.register();
-        new Activities(()->store).register();
+        workstations.register();
+        new Activities(()->store,workstations).register();
         ServerLifecycleEvents.SERVER_STARTED.register(server->{store=new LifeStore(server);ticks=0;lastPositions.clear();sleeping.clear();phoneActiveUntil.clear();phoneCharging.clear();});
         ServerLifecycleEvents.SERVER_STOPPING.register(server->{if(store!=null)store.saveAll();});
         ServerLifecycleEvents.SERVER_STOPPED.register(server->{store=null;lastPositions.clear();sleeping.clear();phoneActiveUntil.clear();phoneCharging.clear();});
@@ -155,13 +157,19 @@ public final class WorldMod implements ModInitializer {
                 boolean charging=wantsCharge&&s.homeOwned&&p.getWorld()==server.getOverworld()
                     &&s.inside(p.getBlockX(),p.getBlockY(),p.getBlockZ());
                 boolean usingPhone=s.tickPhone(active&&!wantsCharge,charging);
-                s.tickSecond(walking,rest,usingPhone);
+                s.tickSecond(walking,rest,usingPhone||workstations.active(p));
+                if(s.computer&&!s.deskDelivered){
+                    s.migrateComputer();
+                    p.giveItemStack(new ItemStack(Workstations.ITEM));
+                    s.deskDelivered=true;
+                    store.save(id);
+                }
                 if(!p.isCreative()&&!p.isSpectator()){
                     if(s.energy<=0||s.boredom>=100)p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS,45,0,false,false,true));
                     if(s.energy<=0)p.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA,45,0,false,false,true));
                 }
                 long tax=s.accrueTax(day);
-                if(tax>0)p.sendMessage(Text.literal("Налог на дом: "+tax+" ₴. Оплата доступна в меню World."),false);
+                if(tax>0)p.sendMessage(Text.literal("Налог на дом: "+tax+" ₴. Оплата доступна в приложении банка."),false);
                 long previous=s.confiscationDay;
                 if(s.updateConfiscation(day)){
                     p.setSpawnPoint(server.getOverworld().getRegistryKey(),null,0,false,false);

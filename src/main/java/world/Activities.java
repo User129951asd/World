@@ -21,7 +21,8 @@ final class Activities {
     private static final String[] jobs={"Кассир","Дворник","Курьер","Грузчик","Бариста","Повар","Электрик","Сборщик ПК","Мастер","Кладовщик","Садовник","Офис"};
     private static final String[] names={"Виктор","Лена","Аня","Лев","Ира","Саша","Никита","София","Марк","Олег","Лиза","Артём","Даша","Яна","Роман","Люба","Илья","Максим","Алина","Вероника"};
     private static final String[] moods={"Обожаю прогулки.","Сегодня много работы.","Люблю снимать видео.","Думаю обновить ПК."};
-    Activities(Supplier<LifeStore> store){this.store=store;}
+    private final Workstations workstations;
+    Activities(Supplier<LifeStore> store,Workstations workstations){this.store=store;this.workstations=workstations;}
     private void say(ServerPlayerEntity p,String s){p.sendMessage(Text.literal(s),false);}
     void register(){
         CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("life")
@@ -79,7 +80,8 @@ final class Activities {
     }
     private int inbox(ServerPlayerEntity p,int index,int reply){
         LifeState s=store.get().get(p.getUuid());
-        if(!s.configured||s.phoneChargeSeconds<=0||(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE)))return 0;
+        boolean pc=workstations.active(p)&&s.rig.has(4)&&s.rig.power()>0;
+        if(!s.configured||!pc&&(s.phoneChargeSeconds<=0||(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE))))return 0;
         int count=s.contacts.size();
         String name="Нет контактов",message="Познакомься с жителем и попроси его номер.";
         if(count>0){
@@ -164,14 +166,15 @@ final class Activities {
                 say(p,jobs[t.job]+" • Подработка завершена. +"+pay+" ₴");
             }
             case 5->{
-                int[] cost={35,65,45,80,12000,400};
+                int[] cost={35,65,45,80,12000,400,350};
                 if(i>=cost.length)return;
-                if(i==4&&s.computer||i==5&&s.editor){say(p,"Уже куплено.");return;}
+                if(i==4&&(s.computer||s.rig.owned!=0)||i==5&&s.editor){say(p,"Уже куплено.");return;}
                 if(!s.debit(cost[i])){say(p,"Недостаточно средств.");return;}
                 switch(i){
                     case 0->p.giveItemStack(new ItemStack(Items.BREAD));
                     case 1,2,3->s.restore(new int[]{0,15,10,25}[i]);
-                    case 4->s.computer=true;
+                    case 4->{s.computer=true;s.rig.starter();}
+                    case 6->{p.giveItemStack(new ItemStack(Workstations.ITEM));s.deskDelivered=true;}
                     case 5->s.editor=true;
                 }
                 say(p,"Покупка оплачена. −"+cost[i]+" ₴");
@@ -189,7 +192,7 @@ final class Activities {
                 s.energy-=5;s.lastVideo=now;s.posts[k]++;
                 int views=rand.nextInt(30,250+i*50)+s.audience[k]/3;
                 if(s.editor)views+=views/2;
-                if(s.computer&&s.inside(p.getBlockX(),p.getBlockY(),p.getBlockZ())&&p.getWorld()==p.getServer().getOverworld())views+=views/2;
+                views=s.rig.apply(views);
                 int income=s.account&&s.audience[k]>=1000&&views>=500?views/(k==0?10:20):0;
                 s.card+=income;s.audience[k]+=views/20;
                 say(p,"Ролик опубликован • "+views+" просмотров • +"+views/20+" подписчиков • "+income+" ₴");

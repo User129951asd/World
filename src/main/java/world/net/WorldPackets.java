@@ -9,6 +9,7 @@ import net.minecraft.util.Identifier;
 public final class WorldPackets {
     private WorldPackets() {}
     public static void register() {
+        PayloadTypeRegistry.playS2C().register(Desktop.ID,Desktop.CODEC);
         PayloadTypeRegistry.playS2C().register(Inbox.ID,Inbox.CODEC);
         PayloadTypeRegistry.playS2C().register(Dialog.ID,Dialog.CODEC);
         PayloadTypeRegistry.playS2C().register(Status.ID,Status.CODEC);
@@ -89,6 +90,15 @@ public final class WorldPackets {
             public void encode(RegistryByteBuf b,Inbox d){
                 b.writeVarInt(d.index);b.writeVarInt(d.count);b.writeString(d.name,128);b.writeString(d.message,512);
             }
+        };
+        public Id<? extends CustomPayload> getId(){return ID;}
+    }
+
+    public record Desktop(String data,long balance,String message,long time) implements CustomPayload{
+        public static final CustomPayload.Id<Desktop> ID=id("desktop");
+        public static final PacketCodec<RegistryByteBuf,Desktop> CODEC=new PacketCodec<>(){
+            public Desktop decode(RegistryByteBuf b){return new Desktop(b.readString(4096),b.readLong(),b.readString(256),b.readLong());}
+            public void encode(RegistryByteBuf b,Desktop v){b.writeString(v.data,4096);b.writeLong(v.balance);b.writeString(v.message,256);b.writeLong(v.time);}
         };
         public Id<? extends CustomPayload> getId(){return ID;}
     }

@@ -38,6 +38,7 @@ final class Arcade extends Screen {
     @Override public void renderBackground(DrawContext g,int mx,int my,float d){}
     @Override public void tick(){
         if(wait>0&&--wait==0&&game==0)first=second=-1;
+        if(game>=3&&client.player!=null&&client.player.age%20==0)client.getNetworkHandler().sendChatCommand("workstation 1");
         if(game<3&&client.player!=null&&client.player.age%20==0){
             if(WorldClient.status==null||WorldClient.status.phoneCharge()<=0){close();return;}
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new world.net.WorldPackets.PhoneUse(false));

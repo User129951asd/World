@@ -38,6 +38,11 @@ public final class LifeState {
     public int[] audience=new int[2];
     public int[] posts=new int[2];
     public boolean account,computer,editor;
+    public Rig rig=new Rig();
+    public boolean deskDelivered;
+    public void migrateComputer(){
+        if(computer&&rig.owned==0)rig.starter();
+    }
     public long lastVideo=-1;
     public boolean tickPhone(boolean active, boolean charging) {
         if(charging) { phoneChargeSeconds=Math.min(900,phoneChargeSeconds+10); return false; }
