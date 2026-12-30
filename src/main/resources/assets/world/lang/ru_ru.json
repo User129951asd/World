@@ -3,5 +3,8 @@
   "key.world.guide": "Меню World",
   "key.categories.world": "World",
   "block.world.workstation": "Компьютерная станция",
-  "block.world.bench": "Тренажёр"
+  "block.world.bench": "Тренажёр",
+  "block.world.chair": "Мягкое кресло",
+  "block.world.table": "Журнальный стол",
+  "block.world.lamp": "Настольная лампа"
 }

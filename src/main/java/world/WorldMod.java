@@ -40,6 +40,7 @@ public final class WorldMod implements ModInitializer {
         }
     };
     private LifeStore store;
+    private final HousingService housing=new HousingService(()->store);
     private final Fitness fitness=new Fitness();
     private final Workstations workstations=new Workstations(()->store);
     private final Map<UUID,Vec3d> lastPositions=new HashMap<>();
@@ -50,6 +51,7 @@ public final class WorldMod implements ModInitializer {
     @Override public void onInitialize(){
         Registry.register(Registries.ITEM,Identifier.of("world","phone"),PHONE);
         WorldPackets.register();
+        housing.register();
         fitness.register();
         workstations.register();
         new Activities(()->store,workstations).register();
@@ -161,7 +163,7 @@ public final class WorldMod implements ModInitializer {
                 boolean charging=wantsCharge&&s.homeOwned&&p.getWorld()==server.getOverworld()
                     &&s.inside(p.getBlockX(),p.getBlockY(),p.getBlockZ());
                 boolean usingPhone=s.tickPhone(active&&!wantsCharge,charging);
-                s.tickSecond(walking,rest,usingPhone||workstations.active(p));
+                s.tickSecond(walking,rest||housing.resting(p,walking),usingPhone||workstations.active(p));
                 if(s.computer&&!s.deskDelivered){
                     s.migrateComputer();
                     p.giveItemStack(new ItemStack(Workstations.ITEM));

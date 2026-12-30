@@ -54,10 +54,10 @@ final class LifeScreen extends Screen {
                 g.drawCenteredTextWithShadow(textRenderer,apps[i],a,b+27,-1);
             }
         }else{
-            label(g,page==9?"Игры":page==10?"Домашний ПК":apps[page],10,27,0xffa6f2d6);
+            label(g,page==9?"Игры":page==10?"Дом и мебель":apps[page],10,27,0xffa6f2d6);
             switch(page){
                 case 0->{line(g,s.name(),0);line(g,"Возраст "+s.age(),1);line(g,"Энергия "+s.energy(),3);line(g,"Скука "+s.boredom(),4);
-                    line(g,s.homeOwned()?"Дом  "+s.homeX()+" / "+s.homeZ():"Нет жилья",6);}
+                    line(g,s.homeOwned()?"Дом  "+s.homeX()+" / "+s.homeZ():"Нет жилья",6);button(g,"Дом и мебель",5);}
                 case 1->{for(int i=0;i<7;i++)line(g,days[i]+"   "+(s.day()/7*7+i+1)+(i==s.day()%7?"   Сегодня":""),i);}
                 case 2->{button(g,"Открыть счёт",0);button(g,"Внести 500",1);button(g,"Снять 500",2);button(g,"Оплатить долг",3);
                     button(g,"Перевести игроку",4);button(g,"История операций",5);line(g,"Карта "+s.card()+" ₴",9);line(g,"Долг "+s.debt()+" ₴",10);}
@@ -68,6 +68,7 @@ final class LifeScreen extends Screen {
                     for(int i=0;i<6;i++)button(g,items[i]+" ₴",i);button(g,"Стол ПК 350 ₴",6);button(g,"Тренажёр 900 ₴",7);}
                 case 6,7->{button(g,"Смотреть ленту",0);button(g,"Снять обзор",1);button(g,"Снять влог",2);button(g,"Снять урок",3);button(g,"Мой канал",4);}
                 case 8->button(g,"Древо навыков",0);
+                case 10->{String[] lines={"Окна 160","Пол 380","Стены 520","Крыша 420","Кресло 650","Стол 900","Лампа 450"};for(int j=0;j<7;j++)button(g,lines[j]+" ₴",j);}
                 case 9->{for(int i=0;i<3;i++)button(g,Arcade.titles[i],i);}
             }
         }
@@ -89,6 +90,8 @@ final class LifeScreen extends Screen {
         if(s.phoneCharge()==0||b<44)return true;
         if(page<0){int i=(b-44)/43*3+Math.min(a/51,2);if(i<9)page=i;return true;}
         int i=(b-44)/21;
+        if(page==0&&i==5){page=10;return true;}
+        if(page==10){if(i<7){client.getNetworkHandler().sendChatCommand("homecare "+i);close();}return true;}
         if(page>=9){
             if(i<3&&page==9)client.setScreen(new Arcade(i));
             return true;
