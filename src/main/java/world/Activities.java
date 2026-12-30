@@ -34,6 +34,18 @@ final class Activities {
                 run(p,s,app,i);
                 store.get().save(p.getUuid());return 1;
             })))));
+        CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("groceries")
+            .then(argument("product",IntegerArgumentType.integer(0,3)).executes(ctx->{
+                var p=ctx.getSource().getPlayerOrThrow();
+                var s=store.get().get(p.getUuid());
+                long hour=(p.getWorld().getTimeOfDay()/1000+6)%24;
+                if(!s.configured||hour<7||hour>=22||p.getWorld().getEntitiesByClass(VillagerEntity.class,p.getBoundingBox().expand(5),
+                    v->v.isAlive()&&v.getCommandTags().contains("world_grocer")&&p.canSee(v)).isEmpty())return 0;
+                int i=IntegerArgumentType.getInteger(ctx,"product");
+                if(!s.debit(new int[]{30,40,20,25}[i])){say(p,"Недостаточно средств.");return 0;}
+                p.giveItemStack(new ItemStack(new Item[]{Items.BREAD,Items.APPLE,Items.POTATO,Items.CARROT}[i]));
+                store.get().save(p.getUuid());return 1;
+            }))));
         UseEntityCallback.EVENT.register((player,w,hand,entity,hit)->{
             if(!(entity instanceof VillagerEntity v)||player.isSneaking()||hand!=Hand.MAIN_HAND)return ActionResult.PASS;
             if(player instanceof ServerPlayerEntity p){
@@ -41,7 +53,19 @@ final class Activities {
                 if(!s.configured)return ActionResult.PASS;
                 String id=v.getUuidAsString();
                 int n=Math.floorMod(id.hashCode(),names.length);
-                String name=names[n];
+                String name=v.hasCustomName()?v.getName().getString():names[n];
+                if(v.getCommandTags().contains("world_grocer")){
+                    long hour=(w.getTimeOfDay()/1000+6)%24;
+                    if(hour<7||hour>=22){say(p,"Магазин открыт с 07:00 до 22:00.");return ActionResult.SUCCESS;}
+                    MutableText sale=Text.literal("Надежда • Продукты  ");
+                    String[] labels={"Хлеб 30","Яблоки 40","Картофель 20","Морковь 25"};
+                    for(int j=0;j<4;j++){
+                        int choice=j;
+                        sale.append(Text.literal("["+labels[j]+" ₴] ").styled(style->style.withColor(Formatting.GREEN)
+                            .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,"/groceries "+choice))));
+                    }
+                    p.sendMessage(sale,false);return ActionResult.SUCCESS;
+                }
                 long now=w.getTime();
                 int score=s.bonds.getOrDefault(id,0);
                 if(now-s.lastTalk.getOrDefault(id,-1000L)>=600){

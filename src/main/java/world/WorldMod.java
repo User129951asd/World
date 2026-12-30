@@ -55,7 +55,11 @@ public final class WorldMod implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler,sender,server)-> {
             ServerPlayerEntity p=handler.player;
             if(store==null)return;
-            try { LifeState s=store.get(p.getUuid()); send(server,p,s); }
+            try {
+                LifeState s=store.get(p.getUuid());
+                if(!s.homeOwned&&!s.housingAttempted)StarterHousing.create(p,s,store,server.getOverworld());
+                send(server,p,s);
+            }
             catch(IllegalStateException ex){p.sendMessage(Text.literal("Ошибка сохранения World. Исходные данные сохранены."),false);}
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->{
@@ -128,7 +132,7 @@ public final class WorldMod implements ModInitializer {
         }
         // Save the one-off grant before any heavier world-generation work.
         store.save(p.getUuid());
-        StarterHousing.create(p,s,store,server.getOverworld());
+        if(!s.homeOwned&&!s.housingAttempted)StarterHousing.create(p,s,store,server.getOverworld());
         store.save(p.getUuid());
         send(server,p,s);
         p.sendMessage(Text.literal("Добро пожаловать, "+s.name+"! Открой телефон правой кнопкой мыши."),false);

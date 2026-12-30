@@ -17,8 +17,21 @@ public final class LifeStore {
     private final Path folder;
     private final Map<UUID,LifeState> cache = new HashMap<>();
     private final Set<UUID> invalid = new HashSet<>();
+    final List<StarterHousing.District> districts=new ArrayList<>();
+    void saveDistricts(){
+        try{
+            Files.createDirectories(folder);
+            Path t=folder.resolve("districts.tmp");
+            Files.writeString(t,GSON.toJson(districts));
+            Files.move(t,folder.resolve("districts.json"),StandardCopyOption.REPLACE_EXISTING);
+        }catch(IOException e){throw new IllegalStateException("Cannot save district ownership",e);}
+    }
     public LifeStore(MinecraftServer server) {
         folder=server.getSavePath(WorldSavePath.ROOT).resolve("world-life");
+        Path path=folder.resolve("districts.json");
+        if(Files.exists(path))try{
+            districts.addAll(Arrays.asList(GSON.fromJson(Files.readString(path),StarterHousing.District[].class)));
+        }catch(IOException e){throw new IllegalStateException("Cannot load districts",e);}
     }
     public LifeState get(UUID uuid) {
         if(invalid.contains(uuid)) throw new IllegalStateException("Failed to read player data for "+uuid);

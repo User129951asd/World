@@ -12,73 +12,132 @@ import net.minecraft.world.Heightmap;
 
 import java.util.Random;
 
-/** Small, worn starter home built only on an unoccupied natural plot near world spawn. */
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.passive.VillagerEntity;
+import java.util.*;
+
 public final class StarterHousing {
     private StarterHousing(){}
-    public static boolean create(ServerPlayerEntity p, LifeState data, LifeStore store, ServerWorld world){
-        if(data.housingAttempted) return data.homeOwned;
-        data.housingAttempted=true;
-        Random random=new Random(world.getSeed()^p.getUuid().getMostSignificantBits());
-        BlockPos village=world.locateStructure(net.minecraft.registry.tag.StructureTags.VILLAGE,world.getSpawnPos(),64,false);
-        BlockPos spawn=village==null?world.getSpawnPos():village;
-        // Bounded search, a few loaded chunks near spawn. Do not bulldoze structures.
-        for(int attempt=0;attempt<100;attempt++){
-            int dx=(attempt==0?16:random.nextInt(97)-48), dz=(attempt==0?16:random.nextInt(97)-48);
-            int x=spawn.getX()+dx,z=spawn.getZ()+dz;
-            if(store.hasHouseNear(x,z))continue;
-            int y=world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x,z);
-            for(int a=-1;a<=8;a++)for(int b=-1;b<=8;b++)
-                y=Math.max(y,world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x+a,z+b));
-            if(!safe(world,x,y,z))continue;
-            build(world,x,y,z,random);
-            data.homeOwned=true;data.homeX=x;data.homeY=y;data.homeZ=z;data.homeDimension="minecraft:overworld";
-            BlockPos interior=new BlockPos(x+3,y+1,z+4);
-            p.teleport(world,interior.getX()+0.5,interior.getY(),interior.getZ()+0.5,0,0);
-            p.setSpawnPoint(world.getRegistryKey(), interior,0,true,false);
-            p.sendMessage(Text.literal("Твой стартовый дом готов. Налоги начисляются раз в неделю."),false);
-            return true;
-        }
-        // Fallback: prepare a raised plot rather than require naturally flat terrain.
-        for(int radius=48;radius<=256;radius+=16){
-            for(int side=0;side<4;side++){
-                int x=spawn.getX()+(side==0?radius:side==1?-radius:0);
-                int z=spawn.getZ()+(side==2?radius:side==3?-radius:0);
-                if(store.hasHouseNear(x,z))continue;
-                int y=world.getBottomY()+5;
-                for(int a=-1;a<=8;a++)for(int b=-1;b<=8;b++)
-                    y=Math.max(y,world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x+a,z+b));
-                if(y+7>=world.getTopY())continue;
-                for(int a=0;a<=7;a++)for(int b=0;b<=7;b++){
-                    int ground=world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x+a,z+b);
-                    for(int h=ground;h<y;h++)set(world,x+a,h,z+b,Blocks.COBBLESTONE.getDefaultState());
-                }
-                build(world,x,y,z,random);
-                data.homeOwned=true;data.homeX=x;data.homeY=y;data.homeZ=z;data.homeDimension="minecraft:overworld";
-                BlockPos interior=new BlockPos(x+3,y+1,z+4);
-                p.teleport(world,interior.getX()+0.5,interior.getY(),interior.getZ()+0.5,0,0);
-                p.setSpawnPoint(world.getRegistryKey(),interior,0,true,false);
-                store.save(p.getUuid());
-                return true;
-            }
-        }
-        data.housingAttempted=false;
-        p.sendMessage(Text.literal("Не найдена свободная ровная площадка для дома. Можно продолжать ванильную игру и повторить /world home позже."),false);
-        return false;
+    static final class District {
+        int x,y,z;
+        Map<UUID,Integer> plots=new LinkedHashMap<>();
+        District(int x,int y,int z){this.x=x;this.y=y;this.z=z;}
+        BlockPos home(int slot){return new BlockPos(x+3+slot*12,y,z+18);}
     }
-    private static boolean safe(ServerWorld w,int x,int y,int z){
-        if(y <= w.getBottomY()+4 || y+7>=w.getTopY())return false;
-        for(int a=-1;a<=8;a++)for(int b=-1;b<=8;b++){
-            int ground=w.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x+a,z+b);
-            if(Math.abs(ground-y)>3)return false;
-            BlockState soil=w.getBlockState(new BlockPos(x+a,ground-1,z+b));
-            if(!soil.isOf(Blocks.GRASS_BLOCK)&&!soil.isOf(Blocks.DIRT)&&!soil.isOf(Blocks.COARSE_DIRT)&&!soil.isOf(Blocks.SAND)&&!soil.isOf(Blocks.PODZOL))return false;
-            for(int h=ground;h<=y+5;h++){
-                BlockState s=w.getBlockState(new BlockPos(x+a,h,z+b));
-                if(!s.isAir()&&!s.isReplaceable())return false;
-                if(!s.getFluidState().isEmpty())return false;
+    public static boolean create(ServerPlayerEntity p,LifeState s,LifeStore store,ServerWorld w){
+        if(s.homeOwned||s.housingAttempted)return s.homeOwned;
+        UUID id=p.getUuid();
+        District d=store.districts.stream().filter(t->t.plots.containsKey(id)).findFirst().orElse(null);
+        if(d==null){
+            for(District town:store.districts){
+                if(town.plots.size()<4&&clear(w,town.home(town.plots.size()))){d=town;break;}
             }
         }
+        if(d==null){
+            d=generate(w,store.districts.size());
+            store.districts.add(d);
+        }
+        int slot=d.plots.size();
+        d.plots.putIfAbsent(id,slot);
+        store.saveDistricts();
+        BlockPos base=d.home(d.plots.get(id)), inside=base.add(3,1,4);
+        if(!clear(w,base))throw new IllegalStateException("Blocked home "+inside);
+        s.homeX=base.getX();s.homeY=base.getY();s.homeZ=base.getZ();
+        s.homeDimension="minecraft:overworld";
+        s.homeOwned=true;s.housingAttempted=true;
+        s.lastTaxWeek=Math.max(0,w.getTimeOfDay()/24000L)/7;
+        p.teleport(w,inside.getX()+.5,inside.getY(),inside.getZ()+.5,180,0);
+        p.setSpawnPoint(w.getRegistryKey(),inside,180,true,false);
+        store.save(id);
+        p.sendMessage(Text.literal("Добро пожаловать! Твой дом №"+(d.plots.get(id)+1)+" на Садовой улице."),false);
         return true;
+    }
+    private static boolean clear(ServerWorld w,BlockPos b){
+        BlockPos floor=b.add(3,0,4);
+        return w.getBlockState(floor).isSolidBlock(w,floor)&&w.getBlockState(floor.up()).isAir()&&w.getBlockState(floor.up(2)).isAir();
+    }
+    private static District generate(ServerWorld w,int index){
+        BlockPos spawn=w.getSpawnPos();
+        int bx=(spawn.getX()>>4)*16+index*160,bz=(spawn.getZ()>>4)*16+32;
+        District best=null;
+        int bestScore=Integer.MAX_VALUE;
+        for(int k=0;k<12;k++){
+            int x=bx+(k%2)*80,z=bz+(k/2)*48;
+            if(!w.getWorldBorder().contains(new BlockPos(x,64,z))||!w.getWorldBorder().contains(new BlockPos(x+63,64,z+29)))continue;
+            for(int a=0;a<4;a++)for(int b=0;b<2;b++)w.getChunk((x>>4)+a,(z>>4)+b);
+            int min=Integer.MAX_VALUE,max=w.getBottomY()+4;
+            for(int a=0;a<64;a++)for(int b=0;b<30;b++){
+                int surface=w.getTopY(Heightmap.Type.WORLD_SURFACE,x+a,z+b);
+                max=Math.max(surface,max);min=Math.min(surface,min);
+            }
+            if(max+7>=w.getTopY())continue;
+            if(max-min<bestScore){best=new District(x,max,z);bestScore=max-min;}
+            if(bestScore<=6||k>=2&&best!=null)break;
+        }
+        if(best==null)throw new IllegalStateException("No room under build ceiling or inside world border");
+        int x=best.x,y=best.y,z=best.z;
+        Random r=new Random(w.getSeed()^((long)x<<32)^z);
+        for(int a=0;a<64;a++)for(int b=0;b<30;b++){
+            int ground=w.getTopY(Heightmap.Type.WORLD_SURFACE,x+a,z+b);
+            boolean pillar=a%5==0&&b%5==0;
+            for(int h=Math.max(ground,y-(pillar?64:3));h<y;h++)set(w,x+a,h,z+b,Blocks.STONE_BRICKS.getDefaultState());
+            Block tile=b>=12&&b<=15?((b==13&&a%6<3)?Blocks.WHITE_CONCRETE:Blocks.GRAY_CONCRETE):
+                b>=10&&b<=17||a%12==6?Blocks.SMOOTH_STONE:Blocks.GRASS_BLOCK;
+            set(w,x+a,y,z+b,tile.getDefaultState());
+            if(a==0||a==63||b==0||b==29){
+                if(b!=0||a!=1&&a!=62)set(w,x+a,y+1,z+b,Blocks.IRON_BARS.getDefaultState());
+            }
+        }
+        for(int a:new int[]{1,62}){
+            int bottom=Math.max(y-64,w.getTopY(Heightmap.Type.WORLD_SURFACE,x+a,z-1));
+            for(int h=y;h>=bottom;h--){
+                if(w.getBlockState(new BlockPos(x+a,h,z)).isAir())set(w,x+a,h,z,Blocks.STONE_BRICKS.getDefaultState());
+                set(w,x+a,h,z-1,Blocks.LADDER.getDefaultState().with(LadderBlock.FACING,Direction.NORTH));
+            }
+        }
+        for(int i=0;i<4;i++)build(w,x+3+i*12,y,z+18,r);
+        for(int i=0;i<5;i++){
+            int xx=x+3+i*12;
+            build(w,xx,y,z+2,r);
+            set(w,xx+2,y+1,z+8,Blocks.AIR.getDefaultState());
+            set(w,xx+3,y+1,z+2,Blocks.BRICKS.getDefaultState());
+            set(w,xx+3,y+2,z+2,Blocks.BRICKS.getDefaultState());
+            door(w,xx+3,y+1,z+9,Direction.SOUTH);
+            for(int j=0;j<4;j++){
+                int xp=xx+(j<2?1:5),zp=z+3+(j%2)*3;
+                bed(w,xp,y+1,zp);
+                resident(w,xx+2+j,y+1,z+5,i*4+j);
+            }
+            for(int j=1;j<=3;j++)set(w,xx-2,y+j,z+10,Blocks.POLISHED_ANDESITE_WALL.getDefaultState());
+            set(w,xx-2,y+4,z+10,Blocks.SEA_LANTERN.getDefaultState());
+        }
+        build(w,x+51,y,z+18,r);
+        for(int i=0;i<8;i++)set(w,x+51+i,y+3,z+18,Blocks.GREEN_CONCRETE.getDefaultState());
+        for(int i=1;i<=6;i++)set(w,x+57,y+1,z+18+i,Blocks.BARREL.getDefaultState());
+        resident(w,x+55,y+1,z+22,20);
+        var guard=EntityType.IRON_GOLEM.create(w);
+        if(guard!=null){guard.refreshPositionAndAngles(x+31.5,y+1,z+14.5,0,0);w.spawnEntity(guard);}
+        return best;
+    }
+    private static void resident(ServerWorld w,int x,int y,int z,int i){
+        VillagerEntity v=EntityType.VILLAGER.create(w);
+        if(v==null)return;
+        v.refreshPositionAndAngles(x+.5,y,z+.5,180,0);
+        v.setPersistent();
+        v.setCustomName(Text.literal("Тарас Оля Лев Мира Лиза Олег Антон Катя Яна Павел Саша София Анна Лилия Марк Иван Дарья Артём Ирина Денис Надежда".split(" ")[i]));
+        v.addCommandTag(i==20?"world_grocer":"world_resident");
+        if(i==20)v.setAiDisabled(true);
+        w.spawnEntity(v);
+    }
+    private static void door(ServerWorld w,int x,int y,int z,Direction face){
+        var state=Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING,face);
+        set(w,x,y,z,state.with(DoorBlock.HALF,DoubleBlockHalf.LOWER));
+        set(w,x,y+1,z,state.with(DoorBlock.HALF,DoubleBlockHalf.UPPER));
+    }
+    private static void bed(ServerWorld w,int x,int y,int z){
+        var state=Blocks.GRAY_BED.getDefaultState().with(BedBlock.FACING,Direction.EAST);
+        set(w,x,y,z,state.with(BedBlock.PART,BedPart.FOOT));
+        set(w,x+1,y,z,state.with(BedBlock.PART,BedPart.HEAD));
     }
     private static void set(ServerWorld w,int x,int y,int z,BlockState s){w.setBlockState(new BlockPos(x,y,z),s,Block.NOTIFY_LISTENERS);}
     private static void build(ServerWorld w,int x,int y,int z,Random r){
