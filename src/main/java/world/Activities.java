@@ -31,6 +31,7 @@ final class Activities {
                 int app=IntegerArgumentType.getInteger(ctx,"app"),i=IntegerArgumentType.getInteger(ctx,"slot");
                 if(!s.configured)return 0;
                 if((!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE)||s.phoneChargeSeconds<=0))return 0;
+                if((app==6||app==7)&&!s.mobile.has(app-6))return 0;
                 run(p,s,app,i);
                 store.get().save(p.getUuid());return 1;
             })))));
@@ -109,7 +110,7 @@ final class Activities {
     private int inbox(ServerPlayerEntity p,int index,int reply){
         LifeState s=store.get().get(p.getUuid());
         boolean pc=workstations.active(p)&&s.rig.has(4)&&s.rig.power()>0;
-        if(!s.configured||!pc&&(s.phoneChargeSeconds<=0||(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE))))return 0;
+        if(!s.configured||!pc&&(!s.mobile.has(2)||s.phoneChargeSeconds<=0||(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE))))return 0;
         int count=s.contacts.size();
         String name="Нет контактов",message="Познакомься с жителем и попроси его номер.";
         if(count>0){

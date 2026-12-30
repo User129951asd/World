@@ -13,6 +13,7 @@ final class LifeScreen extends Screen {
     static final int[] colors={0xff4169ae,0xffb6535b,0xff23876d,0xff9564ad,0xffb47736,0xff34809d,0xffbd4251,0xff565396,0xff3b897a};
     private int page=-1,x,y,h;
     private boolean charging;
+    LifeScreen(int page){this();this.page=page;}
     LifeScreen(){super(Text.literal("Телефон"));}
     boolean isPhone(){return true;}
     boolean isCharging(){return charging;}
@@ -44,10 +45,15 @@ final class LifeScreen extends Screen {
         if(s.phoneCharge()==0){line(g,"Телефон разряжен",1);line(g,"Заряди его дома",3);}
         else if(page<0){
             label(g,days[(int)(s.day()%7)]+"  /  День "+(s.day()+1),10,27,0xffbcd5df);
-            label(g,"Игры",93,27,-1);
+            label(g,"Каталог",104,27,-1);
             
             for(int i=0;i<9;i++){
                 int a=x+26+i%3*51,b=y+47+i/3*43;
+                if((i==6||i==7)&&(s.installed()&(1<<(i-6)))==0){
+                    g.drawCenteredTextWithShadow(textRenderer,"+",a,b+8,0xff97dfc5);
+                    g.drawCenteredTextWithShadow(textRenderer,apps[i],a,b+27,0xffbcc9d8);
+                    continue;
+                }
                 g.fill(a-11,b,a+11,b+24,colors[i]);
                 g.fill(a-13,b+2,a+13,b+22,colors[i]);
                 g.drawCenteredTextWithShadow(textRenderer,apps[i].substring(0,1),a,b+8,-1);
@@ -82,18 +88,19 @@ final class LifeScreen extends Screen {
         if(s==null||a<0||a>=156||b<0||b>=h)return false;
         if(page==5&&b>=191&&b<210&&s.phoneCharge()>0){client.getNetworkHandler().sendChatCommand("life 5 7");close();return true;}
         if(b>=h-24){if(page<0&&a<78)close();else page=-1;return true;}
-        if(b>=h-41){if(page<0&&a>=108&&s.phoneCharge()>0){client.getNetworkHandler().sendChatCommand("inbox 0 0");return true;}if(inside(s))charging=!charging;return true;}
+        if(b>=h-41){if(page<0&&a>=108&&s.phoneCharge()>0){if((s.installed()&4)==0)CatalogScreen.request(2,0,"");
+            else client.getNetworkHandler().sendChatCommand("inbox 0 0");return true;}if(inside(s))charging=!charging;return true;}
         if(page<0&&b>=22&&b<44&&s.phoneCharge()>0){
-            if(a>=85)page=9;
+            if(a>=93)client.setScreen(new CatalogScreen(s.installed(),s.capacity()));
             return true;
         }
         if(s.phoneCharge()==0||b<44)return true;
-        if(page<0){int i=(b-44)/43*3+Math.min(a/51,2);if(i<9)page=i;return true;}
+        if(page<0){int i=(b-44)/43*3+Math.min(a/51,2);if((i==6||i==7)&&(s.installed()&(1<<(i-6)))==0)CatalogScreen.request(i-6,0,"");else if(i<9)page=i;return true;}
         int i=(b-44)/21;
         if(page==0&&i==5){page=10;return true;}
         if(page==10){if(i<7){client.getNetworkHandler().sendChatCommand("homecare "+i);close();}return true;}
         if(page>=9){
-            if(i<3&&page==9)client.setScreen(new Arcade(i));
+            if(i<3&&page==9)CatalogScreen.request(i+3,0,"");
             return true;
         }
         if(page==2&&i==4){client.setScreen(new TransferScreen());return true;}

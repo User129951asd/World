@@ -39,6 +39,7 @@ public final class LifeState {
     public int[] posts=new int[2];
     public boolean account,computer,editor;
     public Career career=new Career();
+    public Mobile mobile=new Mobile();
     public Rig rig=new Rig();
     public boolean deskDelivered;
     public void migrateComputer(){
@@ -69,6 +70,7 @@ public final class LifeState {
         sex = gender;
         startAge = Math.clamp(initialAge, 18, 40);
         birthGameDay = Math.max(0, day);
+        mobile.installed=0;mobile.expanded=false;
         configured = true;
     }
     public int age(long day) {

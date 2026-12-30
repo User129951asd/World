@@ -97,6 +97,31 @@ public final class WorldMod implements ModInitializer {
                 if(packet.charge())phoneCharging.add(p.getUuid());else phoneCharging.remove(p.getUuid());
             });
         });
+        ServerPlayNetworking.registerGlobalReceiver(WorldPackets.AppRequest.ID,(packet,ctx)->{
+            var p=ctx.player();
+            ctx.server().execute(()->{
+                int i=packet.index();
+                if(store==null||!holdingPhone(p)||i<0||i>=Mobile.TITLE.length)return;
+                LifeState s=store.get(p.getUuid());
+                if(!s.configured||s.phoneChargeSeconds<=0)return;
+                Mobile m=s.mobile;
+                String note=switch(packet.action()){
+                    case 1->m.toggle(i);
+                    case 2->m.expand(s);
+                    case 3->{
+                        if(!m.has(i))yield "Сначала установи приложение";
+                        String review=packet.review().strip();
+                        if(review.codePoints().anyMatch(Character::isISOControl))yield "Недопустимые символы";
+                        m.reviews[i]=review;
+                        yield review.isEmpty()?"Отзыв удалён":"Отзыв сохранён";
+                    }
+                    default->"";
+                };
+                if(packet.action()!=0)store.save(p.getUuid());
+                send(ctx.server(),p,s);
+                ServerPlayNetworking.send(p,new WorldPackets.Catalog(i,m.installed,m.capacity(),note,Objects.toString(m.reviews[i],"")));
+            });
+        });
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         CommandRegistrationCallback.EVENT.register((dispatcher,registryAccess,environment)->{
             dispatcher.register(literal("world")
@@ -195,6 +220,6 @@ public final class WorldMod implements ModInitializer {
     private static int minute(MinecraftServer server){return (int)((Math.floorMod(server.getOverworld().getTimeOfDay(),24000L)*1440L/24000L+360)%1440L);}
     private static void send(MinecraftServer server,ServerPlayerEntity player,LifeState s){
         if(!ServerPlayNetworking.canSend(player,WorldPackets.Status.ID))return;
-        ServerPlayNetworking.send(player,new WorldPackets.Status(s.configured,s.name,s.sex,s.age(gameDay(server)),s.energy,s.maxEnergy,s.boredom,s.cash,s.card,s.debt,gameDay(server),minute(server),s.homeOwned,s.homeX,s.homeY,s.homeZ,s.confiscationDay,s.phoneChargeSeconds,s.computer));
+        ServerPlayNetworking.send(player,new WorldPackets.Status(s.configured,s.name,s.sex,s.age(gameDay(server)),s.energy,s.maxEnergy,s.boredom,s.cash,s.card,s.debt,gameDay(server),minute(server),s.homeOwned,s.homeX,s.homeY,s.homeZ,s.confiscationDay,s.phoneChargeSeconds,s.computer,s.mobile.installed,s.mobile.capacity()));
     }
 }

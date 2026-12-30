@@ -16,6 +16,10 @@ public final class WorldClient implements ClientModInitializer {
     private static boolean firstStatus;
     private int phoneTicks;
     @Override public void onInitializeClient(){
+        ClientPlayNetworking.registerGlobalReceiver(WorldPackets.Catalog.ID,(packet,ctx)->ctx.client().execute(()->{
+            if(ctx.client().currentScreen instanceof LifeScreen||ctx.client().currentScreen instanceof CatalogScreen)
+                ctx.client().setScreen(new CatalogScreen(packet));
+        }));
         ClientPlayNetworking.registerGlobalReceiver(WorldPackets.WorkOrder.ID,(packet,ctx)->ctx.client().execute(()->{
             var c=ctx.client();
             if(packet.data().isEmpty()){if(c.currentScreen instanceof OrderScreen)c.setScreen(null);return;}
@@ -34,7 +38,7 @@ public final class WorldClient implements ClientModInitializer {
         }));
         ClientPlayNetworking.registerGlobalReceiver(WorldPackets.Inbox.ID,(packet,ctx)->ctx.client().execute(()->{
             var current=ctx.client().currentScreen;
-            if(current instanceof LifeScreen||current instanceof ChatPhone||current instanceof DeskScreen)
+            if(current instanceof LifeScreen||current instanceof CatalogScreen||current instanceof ChatPhone||current instanceof DeskScreen)
                 ctx.client().setScreen(new ChatPhone(packet,current instanceof DeskScreen desk?desk:current instanceof ChatPhone chat?chat.desk:null));
         }));
         ClientPlayNetworking.registerGlobalReceiver(WorldPackets.Dialog.ID,(packet,ctx)->ctx.client().execute(()->{
@@ -51,7 +55,7 @@ public final class WorldClient implements ClientModInitializer {
         }));
         ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->{status=null;firstStatus=false;});
         ClientTickEvents.END_CLIENT_TICK.register(client->{
-            if((client.currentScreen instanceof LifeScreen||client.currentScreen instanceof TransferScreen||client.currentScreen instanceof JobScreen||client.currentScreen instanceof ChatPhone phone&&phone.desk==null)&&client.player!=null){
+            if((client.currentScreen instanceof LifeScreen||client.currentScreen instanceof CatalogScreen||client.currentScreen instanceof TransferScreen||client.currentScreen instanceof JobScreen||client.currentScreen instanceof ChatPhone phone&&phone.desk==null)&&client.player!=null){
                 if(++phoneTicks>=20){
                     phoneTicks=0;
                     if(ClientPlayNetworking.canSend(WorldPackets.PhoneUse.ID))
@@ -67,7 +71,7 @@ public final class WorldClient implements ClientModInitializer {
     private void renderHud(DrawContext g){
         MinecraftClient mc=MinecraftClient.getInstance();
         var s=status;
-        if(mc.currentScreen instanceof TransferScreen||mc.currentScreen instanceof OrderScreen||mc.currentScreen instanceof JobScreen||mc.currentScreen instanceof SkillScreen||mc.currentScreen instanceof DeskScreen||mc.currentScreen instanceof ChatPhone||mc.currentScreen instanceof LifeScreen||mc.currentScreen instanceof Arcade||s==null||!s.configured()||mc.player==null||mc.options.hudHidden)return;
+        if(mc.currentScreen instanceof CatalogScreen||mc.currentScreen instanceof TransferScreen||mc.currentScreen instanceof OrderScreen||mc.currentScreen instanceof JobScreen||mc.currentScreen instanceof SkillScreen||mc.currentScreen instanceof DeskScreen||mc.currentScreen instanceof ChatPhone||mc.currentScreen instanceof LifeScreen||mc.currentScreen instanceof Arcade||s==null||!s.configured()||mc.player==null||mc.options.hudHidden)return;
         int w=145,h=78,x=mc.getWindow().getScaledWidth()-w-7,y=mc.getWindow().getScaledHeight()-h-7;
         if(x<0||y<0)return;
         g.fill(x,y,x+w,y+h,0xc910161e);

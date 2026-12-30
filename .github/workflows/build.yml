@@ -44,13 +44,15 @@ jobs:
           path: ${{ env.WORLD_JAR }}
           if-no-files-found: error
       - name: Publish test release
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           tag="world-test-${GITHUB_SHA:0:8}"
+          version=$(basename "$WORLD_JAR" .jar)
+          sha256sum "$WORLD_JAR" | sed 's|build/libs/||' > "$WORLD_JAR.sha256"
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" "$WORLD_JAR" --target "$GITHUB_SHA" --prerelease --title "World — тестовая сборка ${GITHUB_SHA:0:8}" --notes "Minecraft 1.21.1 / Fabric. Компиляция и автоматические тесты пройдены. Проверка в игре требуется."
+            gh release create "$tag" "$WORLD_JAR" "$WORLD_JAR.sha256" --target "$GITHUB_SHA" --prerelease --title "${version} • ${GITHUB_SHA:0:8}" --notes "Minecraft 1.21.1 / Fabric. Компиляция и автоматические тесты пройдены. Запуск в Minecraft не проверен."
           fi

@@ -9,6 +9,8 @@ import net.minecraft.util.Identifier;
 public final class WorldPackets {
     private WorldPackets() {}
     public static void register() {
+        PayloadTypeRegistry.playS2C().register(Catalog.ID,Catalog.CODEC);
+        PayloadTypeRegistry.playC2S().register(AppRequest.ID,AppRequest.CODEC);
         PayloadTypeRegistry.playS2C().register(WorkOrder.ID,WorkOrder.CODEC);
         PayloadTypeRegistry.playS2C().register(Contract.ID,Contract.CODEC);
         PayloadTypeRegistry.playS2C().register(Skills.ID,Skills.CODEC);
@@ -26,18 +28,18 @@ public final class WorldPackets {
     }
     public record Status(boolean configured, String name, String sex, int age, int energy, int maxEnergy,
                          int boredom, long cash, long card, long debt, long day, int minute,
-                         boolean homeOwned, int homeX,int homeY,int homeZ, long confiscationDay, int phoneCharge, boolean computer) implements CustomPayload {
+                         boolean homeOwned, int homeX,int homeY,int homeZ, long confiscationDay, int phoneCharge, boolean computer,int installed,int capacity) implements CustomPayload {
         public static final CustomPayload.Id<Status> ID=id("status");
         public static final PacketCodec<RegistryByteBuf,Status> CODEC=new PacketCodec<>() {
             public Status decode(RegistryByteBuf b) {
                 return new Status(b.readBoolean(),b.readString(48),b.readString(12),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt(),
-                    b.readLong(),b.readLong(),b.readLong(),b.readLong(),b.readVarInt(),b.readBoolean(),b.readInt(),b.readInt(),b.readInt(),b.readLong(),b.readVarInt(),b.readBoolean());
+                    b.readLong(),b.readLong(),b.readLong(),b.readLong(),b.readVarInt(),b.readBoolean(),b.readInt(),b.readInt(),b.readInt(),b.readLong(),b.readVarInt(),b.readBoolean(),b.readVarInt(),b.readVarInt());
             }
             public void encode(RegistryByteBuf b,Status v) {
                 b.writeBoolean(v.configured);b.writeString(v.name,48);b.writeString(v.sex,12);
                 b.writeVarInt(v.age);b.writeVarInt(v.energy);b.writeVarInt(v.maxEnergy);b.writeVarInt(v.boredom);
                 b.writeLong(v.cash);b.writeLong(v.card);b.writeLong(v.debt);b.writeLong(v.day);b.writeVarInt(v.minute);
-                b.writeBoolean(v.homeOwned);b.writeInt(v.homeX);b.writeInt(v.homeY);b.writeInt(v.homeZ);b.writeLong(v.confiscationDay);b.writeVarInt(v.phoneCharge);b.writeBoolean(v.computer);
+                b.writeBoolean(v.homeOwned);b.writeInt(v.homeX);b.writeInt(v.homeY);b.writeInt(v.homeZ);b.writeLong(v.confiscationDay);b.writeVarInt(v.phoneCharge);b.writeBoolean(v.computer);b.writeVarInt(v.installed);b.writeVarInt(v.capacity);
             }
         };
         @Override public Id<? extends CustomPayload> getId(){return ID;}
@@ -129,6 +131,23 @@ public final class WorldPackets {
         public static final PacketCodec<RegistryByteBuf,WorkOrder> CODEC=new PacketCodec<>(){
             public WorkOrder decode(RegistryByteBuf b){return new WorkOrder(b.readString(4096));}
             public void encode(RegistryByteBuf b,WorkOrder v){b.writeString(v.data,4096);}
+        };
+        public Id<? extends CustomPayload> getId(){return ID;}
+    }
+
+    public record Catalog(int index,int mask,int capacity,String message,String review) implements CustomPayload{
+        public static final CustomPayload.Id<Catalog> ID=id("catalog");
+        public static final PacketCodec<RegistryByteBuf,Catalog> CODEC=new PacketCodec<>(){
+            public Catalog decode(RegistryByteBuf b){return new Catalog(b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readString(100),b.readString(120));}
+            public void encode(RegistryByteBuf b,Catalog d){b.writeVarInt(d.index);b.writeVarInt(d.mask);b.writeVarInt(d.capacity);b.writeString(d.message,100);b.writeString(d.review,120);}
+        };
+        public Id<? extends CustomPayload> getId(){return ID;}
+    }
+    public record AppRequest(int index,int action,String review) implements CustomPayload{
+        public static final CustomPayload.Id<AppRequest> ID=id("app_request");
+        public static final PacketCodec<RegistryByteBuf,AppRequest> CODEC=new PacketCodec<>(){
+            public AppRequest decode(RegistryByteBuf b){return new AppRequest(b.readVarInt(),b.readVarInt(),b.readString(120));}
+            public void encode(RegistryByteBuf b,AppRequest d){b.writeVarInt(d.index);b.writeVarInt(d.action);b.writeString(d.review,120);}
         };
         public Id<? extends CustomPayload> getId(){return ID;}
     }
