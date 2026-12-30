@@ -1,119 +1,93 @@
 package world.client;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
-import world.net.WorldPackets;
-
+import world.net.WorldPackets.Status;
 import java.util.Locale;
 
 final class LifeScreen extends Screen {
-    enum Page{PROFILE,GUIDE,CALENDAR,FINANCE}
-    private static final String[] DAYS={"Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"};
-    private Page page;
-    private ButtonWidget pay,charge;
-    private final boolean phone;
+    static final String[] apps={"Профиль","Календарь","Банк","Гайды","Работа","Магазин","Видео","Клипы","Навыки"};
+    static final String[] days={"Пн","Вт","Ср","Чт","Пт","Сб","Вс"};
+    static final String[] jobs={"Кассир","Дворник","Курьер","Грузчик","Бариста","Повар","Электрик","Сборщик ПК","Мастер","Кладовщик","Садовник","Офис"};
+    static final int[] colors={0xff4169ae,0xffb6535b,0xff23876d,0xff9564ad,0xffb47736,0xff34809d,0xffbd4251,0xff565396,0xff3b897a};
+    private int page=-1,x,y,h;
     private boolean charging;
-    LifeScreen(Page page){this(page,false);}
-    LifeScreen(Page page,boolean phone){super(Text.literal("World"));this.page=page;this.phone=phone;}
-    boolean isPhone(){return phone;}
+    LifeScreen(){super(Text.literal("Телефон"));}
+    boolean isPhone(){return true;}
     boolean isCharging(){return charging;}
-    int panelWidth(){return Math.min(370,width-16);}
-    int panelHeight(){return Math.min(215,height-12);}
-    int left(){return (width-panelWidth())/2;}
-    int top(){return (height-panelHeight())/2;}
-    @Override protected void init(){
-        int x=left(),y=top(),w=panelWidth(),tabWidth=(w-20)/4;
-        String[] names={"Персонаж","Гайды","Календарь","Финансы"};
-        for(int i=0;i<4;i++){
-            Page p=Page.values()[i];
-            ButtonWidget b=addDrawableChild(ButtonWidget.builder(Text.literal(names[i]),button->{page=p;clearAndInit();})
-                    .dimensions(x+10+i*tabWidth,y+27,tabWidth-3,20).build());
-            b.active=page!=p;
-        }
-        if(page==Page.FINANCE){
-            pay=addDrawableChild(ButtonWidget.builder(Text.literal("Погасить задолженность"),b->{
-                var s=WorldClient.status;
-                if(s!=null&&s.debt()>0&&ClientPlayNetworking.canSend(WorldPackets.Repay.ID))
-                    ClientPlayNetworking.send(new WorldPackets.Repay(Math.min(s.debt(),s.cash()+s.card())));
-            }).dimensions(x+12,y+panelHeight()-31,w-24,20).build());
-        } else pay=null;
-        if(phone&&page==Page.CALENDAR){
-            charge=addDrawableChild(ButtonWidget.builder(Text.literal(charging?"Отключить зарядку":"Зарядить дома"),b->{
-                charging=!charging;b.setMessage(Text.literal(charging?"Отключить зарядку":"Зарядить дома"));
-            }).dimensions(x+w-139,y+panelHeight()-27,127,19).build());
-        }else charge=null;
-    }
-    @Override public void render(DrawContext g,int mouseX,int mouseY,float delta){
-        g.fill(0,0,width,height,0x8c0a1018);
-        int x=left(),y=top(),w=panelWidth(),h=panelHeight();
-        g.fill(x,y,x+w,y+h,0xff18242e);
-        g.fill(x,y,x+w,y+3,0xff6cbaac);
-        g.drawText(textRenderer,"WORLD",x+12,y+11,0xff80c7b7,false);
-        var s=WorldClient.status;
-        if(s!=null){
-            if(phone){
-                String battery="Телефон • "+Math.max(0,s.phoneCharge()*100/900)+"%";
-                g.drawText(textRenderer,battery,x+w-12-textRenderer.getWidth(battery),y+11,0xff80c7b7,false);
-            }
-            int c=x+15, a=y+59;
-            switch(page){
-                case PROFILE->{
-                    heading(g,s.name(),c,a);
-                    line(g,"Возраст: "+s.age()+" лет   •   "+(s.sex().equals("male")?"Мужчина":"Женщина"),c,a+17);
-                    line(g,"Энергия: "+s.energy()+"/"+s.maxEnergy(),c,a+34);
-                    line(g,"Скука: "+s.boredom()+"/100",c,a+49);
-                    line(g,s.homeOwned()?"Дом: "+s.homeX()+", "+s.homeY()+", "+s.homeZ():"Своего жилья нет",c,a+66);
-                    line(g,"Баланс: "+money(s.cash()+s.card()),c,a+83);
-                }
-                case GUIDE->{
-                    heading(g,"Первые шаги",c,a);
-                    line(g,"Отдыхай на кровати для восстановления энергии.",c,a+18);
-                    line(g,"Долгая ходьба понемногу расходует энергию.",c,a+33);
-                    line(g,"Телефон открывается правой кнопкой мыши.",c,a+48);
-                    line(g,"В календаре видны дата и время мира.",c,a+63);
-                    line(g,"Налог на дом начисляется каждую неделю.",c,a+78);
-                    line(g,"/world home — адрес дома или поиск участка.",c,a+93);
-                    line(g,"F8 — меню. Остальные механики в разработке.",c,a+108);
-                }
-                case CALENDAR->{
-                    if(phone&&s.phoneCharge()<=0){
-                        heading(g,"Телефон разряжен",c,a);
-                        line(g,"Вернись домой и подключи зарядку.",c,a+20);
-                        break;
-                    }
-                    int weekday=(int)Math.floorMod(s.day(),7L);
-                    heading(g,DAYS[weekday]+", день "+(s.day()+1),c,a);
-                    String time=String.format(Locale.ROOT,"%02d:%02d",s.minute()/60,s.minute()%60);
-                    g.drawText(textRenderer,time,c,a+18,0xff80c7b7,false);
-                    int tw=(w-30)/7;
-                    String[] shortNames={"Пн","Вт","Ср","Чт","Пт","Сб","Вс"};
-                    long start=s.day()-weekday;
-                    for(int i=0;i<7;i++){
-                        int xx=c+i*tw;
-                        g.fill(xx,a+44,xx+tw-3,a+86,i==weekday?0xff397d72:0xff263844);
-                        g.drawCenteredTextWithShadow(textRenderer,shortNames[i],xx+(tw-3)/2,a+50,0xffe1e6ed);
-                        g.drawCenteredTextWithShadow(textRenderer,Long.toString(start+i+1),xx+(tw-3)/2,a+66,0xffe1e6ed);
-                    }
-                    line(g,"Неделя "+(s.day()/7+1),c,a+100);
-                }
-                case FINANCE->{
-                    heading(g,"Баланс и обязательства",c,a);
-                    line(g,"Наличные: "+money(s.cash()),c,a+17);
-                    line(g,"Карта: "+money(s.card()),c,a+32);
-                    line(g,"Всего: "+money(s.cash()+s.card()),c,a+47);
-                    g.drawText(textRenderer,"Долг: "+money(s.debt()),c,a+62,s.debt()>0?0xffffa881:0xff9bca97,false);
-                    if(s.confiscationDay()>=0)line(g,"Конфискация после дня "+(s.confiscationDay()+1),c,a+77);
-                    if(pay!=null)pay.active=s.debt()>0&&s.cash()+s.card()>0;
-                }
-            }
-        }
-        super.render(g,mouseX,mouseY,delta);
-    }
-    private void heading(DrawContext g,String t,int x,int y){g.drawText(textRenderer,t,x,y,0xfff3f5f8,false);}
-    private void line(DrawContext g,String t,int x,int y){g.drawText(textRenderer,t,x,y,0xffb9c6d0,false);}
-    private static String money(long x){return String.format(Locale.ROOT,"%,d",x).replace(',',' ')+" ₴";}
     @Override public boolean shouldPause(){return false;}
+    @Override public void renderBackground(DrawContext g,int mx,int my,float d){}
+    @Override protected void init(){h=Math.min(254,height-8);x=width-164;y=height-h-4;}
+    private void label(DrawContext g,String s,int a,int b,int c){g.drawText(textRenderer,s,x+a,y+b,c,false);}
+    private void line(DrawContext g,String s,int i){label(g,s,10,45+i*14,0xffd6e4ef);}
+    private void button(DrawContext g,String s,int i){
+        int top=y+44+21*i;
+        g.fill(x+8,top,x+148,top+19,0xff29526a);
+        label(g,s,12,top-y+5,-1);
+    }
+    private boolean inside(Status s){
+        var p=client.player;
+        return p!=null&&p.getWorld().getRegistryKey().equals(net.minecraft.world.World.OVERWORLD)&&s.homeOwned()
+            &&p.getBlockX()>s.homeX()&&p.getBlockX()<s.homeX()+7&&p.getBlockZ()>s.homeZ()&&p.getBlockZ()<s.homeZ()+7
+            &&p.getBlockY()>s.homeY()&&p.getBlockY()<s.homeY()+4;
+    }
+    @Override public void render(DrawContext g,int mx,int my,float delta){
+        var s=WorldClient.status;if(s==null)return;
+        if(!inside(s))charging=false;
+        g.fill(x+4,y,x+152,y+h,0xff080d14);
+        g.fill(x,y+5,x+156,y+h-5,0xff080d14);
+        g.fillGradient(x+4,y+5,x+152,y+h-5,0xff11293f,0xff43355e);
+        String time=String.format(Locale.ROOT,"%02d:%02d",s.minute()/60,s.minute()%60);
+        label(g,time,10,10,-1);
+        label(g,(charging?"+ ":"")+(s.phoneCharge()+8)/9+"%",110,10,0xff97dfc5);
+        if(s.phoneCharge()==0){line(g,"Телефон разряжен",1);line(g,"Заряди его дома",3);}
+        else if(page<0){
+            label(g,days[(int)(s.day()%7)]+"  /  День "+(s.day()+1),10,27,0xffbcd5df);
+            for(int i=0;i<9;i++){
+                int a=x+26+i%3*51,b=y+47+i/3*43;
+                g.fill(a-11,b,a+11,b+24,colors[i]);
+                g.fill(a-13,b+2,a+13,b+22,colors[i]);
+                g.drawCenteredTextWithShadow(textRenderer,apps[i].substring(0,1),a,b+8,-1);
+                g.drawCenteredTextWithShadow(textRenderer,apps[i],a,b+27,-1);
+            }
+        }else{
+            label(g,apps[page],10,27,0xffa6f2d6);
+            switch(page){
+                case 0->{line(g,s.name(),0);line(g,"Возраст "+s.age(),1);line(g,"Энергия "+s.energy(),3);line(g,"Скука "+s.boredom(),4);
+                    line(g,s.homeOwned()?"Дом  "+s.homeX()+" / "+s.homeZ():"Нет жилья",6);}
+                case 1->{for(int i=0;i<7;i++)line(g,days[i]+"   "+(s.day()/7*7+i+1)+(i==s.day()%7?"   Сегодня":""),i);}
+                case 2->{button(g,"Открыть счёт",0);button(g,"Внести 500",1);button(g,"Снять 500",2);button(g,"Оплатить долг",3);
+                    line(g,"Карта "+s.card()+" ₴",6);line(g,"Долг "+s.debt()+" ₴",7);}
+                case 3->{String[] tips={"ПКМ по жителю для","знакомства. Работа","доступна в телефоне.","Для ответа нажми","вариант в чате.","Сон вернёт энергию.","Налог раз в неделю.","Зарядка только дома."};
+                    for(int i=0;i<tips.length;i++)line(g,tips[i],i);}
+                case 4->{for(int i=0;i<6;i++)button(g,jobs[i]+" / "+jobs[i+6],i);}
+                case 5->{String[] items={"Хлеб 35","Кофе 65","Батончик 45","Энергетик 80","ПК для монтажа 12000","Редактор 400"};
+                    for(int i=0;i<6;i++)button(g,items[i]+" ₴",i);}
+                case 6,7->{button(g,"Смотреть ленту",0);button(g,"Снять обзор",1);button(g,"Снять влог",2);button(g,"Снять урок",3);button(g,"Мой канал",4);}
+                case 8->button(g,"Опыт по профессиям",0);
+            }
+        }
+        label(g,charging?"Отключить":inside(s)?"Зарядить":"Зарядка дома",10,h-36,inside(s)?0xff99eacf:0xffa1aaba);
+        label(g,"Назад",10,h-19,-1);label(g,"Домой",105,h-19,-1);
+    }
+    @Override public boolean mouseClicked(double mx,double my,int key){
+        int a=(int)mx-x,b=(int)my-y;
+        var s=WorldClient.status;
+        if(s==null||a<0||a>=156||b<0||b>=h)return false;
+        if(b>=h-24){if(page<0&&a<78)close();else page=-1;return true;}
+        if(b>=h-41){if(inside(s))charging=!charging;return true;}
+        if(s.phoneCharge()==0||b<44)return true;
+        if(page<0){int i=(b-44)/43*3+Math.min(a/51,2);if(i<9)page=i;return true;}
+        int i=(b-44)/21;
+        if(page==2&&i==3){
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new world.net.WorldPackets.Repay(Long.MAX_VALUE));return true;
+        }
+        if(page==4&&a>=78)i+=6;
+        if(page==2||page>=4){
+            client.getNetworkHandler().sendChatCommand("life "+page+" "+i);
+            close();
+        }
+        return true;
+    }
 }

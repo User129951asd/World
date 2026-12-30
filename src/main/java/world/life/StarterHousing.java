@@ -19,13 +19,16 @@ public final class StarterHousing {
         if(data.housingAttempted) return data.homeOwned;
         data.housingAttempted=true;
         Random random=new Random(world.getSeed()^p.getUuid().getMostSignificantBits());
-        BlockPos spawn=world.getSpawnPos();
+        BlockPos village=world.locateStructure(net.minecraft.registry.tag.StructureTags.VILLAGE,world.getSpawnPos(),64,false);
+        BlockPos spawn=village==null?world.getSpawnPos():village;
         // Bounded search, a few loaded chunks near spawn. Do not bulldoze structures.
-        for(int attempt=0;attempt<28;attempt++){
-            int dx=(attempt==0?16:random.nextInt(145)-72), dz=(attempt==0?16:random.nextInt(145)-72);
+        for(int attempt=0;attempt<100;attempt++){
+            int dx=(attempt==0?16:random.nextInt(97)-48), dz=(attempt==0?16:random.nextInt(97)-48);
             int x=spawn.getX()+dx,z=spawn.getZ()+dz;
             if(store.hasHouseNear(x,z))continue;
             int y=world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x,z);
+            for(int a=-1;a<=8;a++)for(int b=-1;b<=8;b++)
+                y=Math.max(y,world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x+a,z+b));
             if(!safe(world,x,y,z))continue;
             build(world,x,y,z,random);
             data.homeOwned=true;data.homeX=x;data.homeY=y;data.homeZ=z;data.homeDimension="minecraft:overworld";
@@ -43,7 +46,7 @@ public final class StarterHousing {
         if(y <= w.getBottomY()+4 || y+7>=w.getTopY())return false;
         for(int a=-1;a<=8;a++)for(int b=-1;b<=8;b++){
             int ground=w.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x+a,z+b);
-            if(Math.abs(ground-y)>1)return false;
+            if(Math.abs(ground-y)>3)return false;
             BlockState soil=w.getBlockState(new BlockPos(x+a,ground-1,z+b));
             if(!soil.isOf(Blocks.GRASS_BLOCK)&&!soil.isOf(Blocks.DIRT)&&!soil.isOf(Blocks.COARSE_DIRT)&&!soil.isOf(Blocks.SAND)&&!soil.isOf(Blocks.PODZOL))return false;
             for(int h=ground;h<=y+5;h++){
@@ -54,14 +57,14 @@ public final class StarterHousing {
         }
         return true;
     }
-    private static void set(ServerWorld w,int x,int y,int z,BlockState s){w.setBlockState(new BlockPos(x,y,z),s,Block.NOTIFY_ALL);}
+    private static void set(ServerWorld w,int x,int y,int z,BlockState s){w.setBlockState(new BlockPos(x,y,z),s,Block.NOTIFY_LISTENERS);}
     private static void build(ServerWorld w,int x,int y,int z,Random r){
         Block[] walls={Blocks.BRICKS,Blocks.WHITE_TERRACOTTA,Blocks.LIGHT_GRAY_TERRACOTTA,Blocks.SANDSTONE};
         Block wall=walls[r.nextInt(walls.length)];
         Block floor=r.nextBoolean()?Blocks.SPRUCE_PLANKS:Blocks.OAK_PLANKS;
         Block roof=r.nextBoolean()?Blocks.DARK_OAK_PLANKS:Blocks.SPRUCE_PLANKS;
         for(int a=0;a<=7;a++)for(int b=0;b<=7;b++){
-            for(int h=-2;h<0;h++){
+            for(int h=-3;h<0;h++){
                 BlockPos pos=new BlockPos(x+a,y+h,z+b);
                 if(w.getBlockState(pos).isAir()||w.getBlockState(pos).isReplaceable())set(w,x+a,y+h,z+b,Blocks.COBBLESTONE.getDefaultState());
             }
@@ -78,6 +81,7 @@ public final class StarterHousing {
         }
         for(int a=-1;a<=8;a++)for(int b=-1;b<=8;b++)
             if(a==-1||a==8||b==-1||b==8)set(w,x+a,y+4,z+b,roof.getDefaultState());
+        set(w,x+3,y,z-1,Blocks.COBBLESTONE.getDefaultState());
         var door=Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING,Direction.NORTH);
         set(w,x+3,y+1,z,door.with(DoorBlock.HALF,DoubleBlockHalf.LOWER));
         set(w,x+3,y+2,z,door.with(DoorBlock.HALF,DoubleBlockHalf.UPPER));

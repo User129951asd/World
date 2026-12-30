@@ -27,6 +27,16 @@ public final class LifeState {
     public int walkingSeconds, idleSeconds, activitySeconds;
     public int restingSeconds;
     public int phoneChargeSeconds=900;
+    public boolean inside(int x,int y,int z){
+        return homeOwned&&x>homeX&&x<homeX+7&&z>homeZ&&z<homeZ+7&&y>homeY&&y<homeY+4;
+    }
+    public int[] skills=new int[12];
+    public java.util.Map<String,Integer> bonds=new java.util.HashMap<>();
+    public java.util.Map<String,Long> lastTalk=new java.util.HashMap<>();
+    public int[] audience=new int[2];
+    public int[] posts=new int[2];
+    public boolean account,computer,editor;
+    public long lastVideo=-1;
     public boolean tickPhone(boolean active, boolean charging) {
         if(charging) { phoneChargeSeconds=Math.min(900,phoneChargeSeconds+10); return false; }
         if(!active||phoneChargeSeconds<=0)return false;

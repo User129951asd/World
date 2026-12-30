@@ -48,6 +48,7 @@ public final class WorldMod implements ModInitializer {
     @Override public void onInitialize(){
         Registry.register(Registries.ITEM,Identifier.of("world","phone"),PHONE);
         WorldPackets.register();
+        new Activities(()->store).register();
         ServerLifecycleEvents.SERVER_STARTED.register(server->{store=new LifeStore(server);ticks=0;lastPositions.clear();sleeping.clear();phoneActiveUntil.clear();phoneCharging.clear();});
         ServerLifecycleEvents.SERVER_STOPPING.register(server->{if(store!=null)store.saveAll();});
         ServerLifecycleEvents.SERVER_STOPPED.register(server->{store=null;lastPositions.clear();sleeping.clear();phoneActiveUntil.clear();phoneCharging.clear();});
@@ -130,7 +131,7 @@ public final class WorldMod implements ModInitializer {
         StarterHousing.create(p,s,store,server.getOverworld());
         store.save(p.getUuid());
         send(server,p,s);
-        p.sendMessage(Text.literal("Добро пожаловать, "+s.name+"! F8 — меню World."),false);
+        p.sendMessage(Text.literal("Добро пожаловать, "+s.name+"! Открой телефон правой кнопкой мыши."),false);
     }
     private void tick(MinecraftServer server){
         if(store==null||++ticks%20!=0)return;
@@ -148,7 +149,7 @@ public final class WorldMod implements ModInitializer {
                 boolean active=phoneActiveUntil.getOrDefault(id,-1)>=ticks&&holdingPhone(p);
                 boolean wantsCharge=active&&phoneCharging.contains(id);
                 boolean charging=wantsCharge&&s.homeOwned&&p.getWorld()==server.getOverworld()
-                    &&p.squaredDistanceTo(s.homeX+3.5,s.homeY+1,s.homeZ+3.5)<=144;
+                    &&s.inside(p.getBlockX(),p.getBlockY(),p.getBlockZ());
                 boolean usingPhone=s.tickPhone(active&&!wantsCharge,charging);
                 s.tickSecond(walking,rest,usingPhone);
                 if(!p.isCreative()&&!p.isSpectator()){

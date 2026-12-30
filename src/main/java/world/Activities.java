@@ -1,0 +1,127 @@
+package world;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.item.*;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.*;
+import net.minecraft.util.*;
+import world.life.*;
+import java.util.*;
+import java.util.function.Supplier;
+import static net.minecraft.server.command.CommandManager.*;
+
+final class Activities {
+    private final Supplier<LifeStore> store;
+    private final Map<UUID,Task> tasks=new HashMap<>();
+    private final Random rand=new Random();
+    private record Task(int job,int answer,long expires,int stage){}
+    private static final String[] jobs={"Кассир","Дворник","Курьер","Грузчик","Бариста","Повар","Электрик","Сборщик ПК","Мастер","Кладовщик","Садовник","Офис"};
+    private static final String[] names={"Виктор","Лена","Аня","Лев","Ира","Саша","Никита","София","Марк","Олег","Лиза","Артём","Даша","Яна","Роман","Люба","Илья","Максим","Алина","Вероника"};
+    private static final String[] moods={"Обожаю прогулки.","Сегодня много работы.","Люблю снимать видео.","Думаю обновить ПК."};
+    Activities(Supplier<LifeStore> store){this.store=store;}
+    private void say(ServerPlayerEntity p,String s){p.sendMessage(Text.literal(s),false);}
+    void register(){
+        CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("life")
+            .then(argument("app",IntegerArgumentType.integer(2,9)).then(argument("slot",IntegerArgumentType.integer(0,11)).executes(ctx->{
+                var p=ctx.getSource().getPlayerOrThrow();
+                var s=store.get().get(p.getUuid());
+                int app=IntegerArgumentType.getInteger(ctx,"app"),i=IntegerArgumentType.getInteger(ctx,"slot");
+                if(!s.configured)return 0;
+                if(app!=9&&(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE)||s.phoneChargeSeconds<=0))return 0;
+                run(p,s,app,i);
+                store.get().save(p.getUuid());return 1;
+            })))));
+        UseEntityCallback.EVENT.register((player,w,hand,entity,hit)->{
+            if(!(entity instanceof VillagerEntity v)||player.isSneaking()||hand!=Hand.MAIN_HAND)return ActionResult.PASS;
+            if(player instanceof ServerPlayerEntity p){
+                var s=store.get().get(p.getUuid());
+                if(!s.configured)return ActionResult.PASS;
+                String id=v.getUuidAsString();
+                int n=Math.floorMod(id.hashCode(),names.length);
+                String name=names[n];
+                long now=w.getTime();
+                int score=s.bonds.getOrDefault(id,0);
+                if(now-s.lastTalk.getOrDefault(id,-1000L)>=600){
+                    s.lastTalk.put(id,now);score=Math.min(100,score+2);
+                    s.bonds.put(id,score);s.boredom=Math.max(0,s.boredom-2);
+                }
+                say(p,name+" • "+(score>=30?"Друг":"Знакомый")+" "+score+"/100");
+                say(p,(score>=30?"Радуюсь каждой нашей встрече! ": "Привет! ")+moods[n%4]+"  [Shift + ПКМ для торговли]");
+            }
+            return ActionResult.SUCCESS;
+        });
+    }
+    private void run(ServerPlayerEntity p,LifeState s,int app,int i){
+        long now=p.getServer().getOverworld().getTime();
+        switch(app){
+            case 2->{
+                if(i==0){s.account=true;say(p,"Счёт открыт. Карта № "+Integer.toUnsignedString(p.getUuid().hashCode()));}
+                else if(!s.account)say(p,"Сначала открой счёт.");
+                else if(i==1&&s.cash>=500){s.cash-=500;s.card+=500;say(p,"На карту внесено 500 ₴");}
+                else if(i==2&&s.card>=500){s.card-=500;s.cash+=500;say(p,"Снято 500 ₴");}
+                else say(p,"Недостаточно средств.");
+            }
+            case 4->challenge(p,s,i,0,now);
+            case 9->{
+                Task t=tasks.remove(p.getUuid());
+                if(t==null||now>t.expires||t.answer!=i){say(p,"Задание не выполнено. Попробуй снова.");return;}
+                if(s.energy<4){say(p,"Нужно отдохнуть.");return;}
+                if(t.stage<2){challenge(p,s,t.job,t.stage+1,now);return;}
+                int pay=150+t.job*12+Math.min(300,s.skills[t.job]*5);
+                s.skills[t.job]++;s.cash+=pay;s.energy-=4;
+                say(p,jobs[t.job]+" • Подработка завершена. +"+pay+" ₴");
+            }
+            case 5->{
+                int[] cost={35,65,45,80,12000,400};
+                if(i>=cost.length)return;
+                if(i==4&&s.computer||i==5&&s.editor){say(p,"Уже куплено.");return;}
+                if(!s.debit(cost[i])){say(p,"Недостаточно средств.");return;}
+                switch(i){
+                    case 0->p.giveItemStack(new ItemStack(Items.BREAD));
+                    case 1,2,3->s.restore(new int[]{0,15,10,25}[i]);
+                    case 4->s.computer=true;
+                    case 5->s.editor=true;
+                }
+                say(p,"Покупка оплачена. −"+cost[i]+" ₴");
+            }
+            case 6,7->{
+                int k=app-6;
+                if(i==0){
+                    if(s.energy<1){say(p,"Нужно отдохнуть.");return;}
+                    s.boredom=Math.max(0,s.boredom-6);s.energy--;
+                    say(p,names[rand.nextInt(names.length)]+" • "+new String[]{"Ремонт комнаты","Обзор телефона","Прогулка по посёлку","Первый рабочий день"}[rand.nextInt(4)]+" • "+rand.nextInt(50,5000)+" просмотров");return;
+                }
+                if(i==4){say(p,"Публикаций "+s.posts[k]+" • Подписчиков "+s.audience[k]+" • Для монетизации нужны счёт и 1000 подписчиков.");return;}
+                if(i>3)return;
+                if(s.energy<5||s.lastVideo>=0&&now-s.lastVideo<1200){say(p,"Для съёмки нужно 5 энергии и минута после предыдущего ролика.");return;}
+                s.energy-=5;s.lastVideo=now;s.posts[k]++;
+                int views=rand.nextInt(30,250+i*50)+s.audience[k]/3;
+                if(s.editor)views+=views/2;
+                if(s.computer&&s.inside(p.getBlockX(),p.getBlockY(),p.getBlockZ())&&p.getWorld()==p.getServer().getOverworld())views+=views/2;
+                int income=s.account&&s.audience[k]>=1000&&views>=500?views/(k==0?10:20):0;
+                s.card+=income;s.audience[k]+=views/20;
+                say(p,"Ролик опубликован • "+views+" просмотров • +"+views/20+" подписчиков • "+income+" ₴");
+            }
+            case 8->{for(int j=0;j<12;j++)say(p,jobs[j]+" • опыт "+s.skills[j]);}
+        }
+    }
+    private void challenge(ServerPlayerEntity p,LifeState s,int job,int stage,long now){
+        if(s.energy<4){say(p,"Нужно отдохнуть.");return;}
+        int a=rand.nextInt(3,13),b=rand.nextInt(2,8);
+        String[] questions={"Сдача с 100 за "+a+" товаров по "+b,"На "+a+" улицах по "+b+" урн. Всего","Путь "+a+" км туда и столько же обратно. Всего","В "+a+" коробках по "+b+" кг. Общий вес","На "+a+" чашек по 2 порции. Сколько порций","Нужно "+a+" порций и ещё "+b+". Всего","Из 20 ламп "+b+" неисправны. Работает","Нужно "+a+" комплектов по 2 планки ОЗУ. Всего","Было "+a+" заказов, пришло ещё "+b+". Всего","Приняли "+a*b+" единиц по "+b+" в ящике. Ящиков","На "+a+" клумб по "+b+" цветов. Всего","Из 30 документов готово "+a+". Осталось"};
+        int answer=new int[]{100-a*b,a*b,a*2,a*b,a*2,a+b,20-b,a*2,a+b,a,a*b,30-a}[job];
+        int slot=rand.nextInt(3);
+        tasks.put(p.getUuid(),new Task(job,slot,now+600,stage));
+        say(p,jobs[job]+" • "+(stage+1)+"/3 • "+questions[job]+"?");
+        MutableText options=Text.literal("Нажми в чате ");
+        for(int j=0;j<3;j++){
+            int choice=j;
+            options.append(Text.literal("  [ "+(answer+j-slot)+" ]  ").styled(style->style.withColor(Formatting.AQUA)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,"/life 9 "+choice))));
+        }
+        p.sendMessage(options,false);
+    }
+}

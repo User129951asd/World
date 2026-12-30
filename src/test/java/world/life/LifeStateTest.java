@@ -39,4 +39,15 @@ class LifeStateTest {
         assertFalse(p.updateConfiscation(10));assertFalse(p.updateConfiscation(12));assertTrue(p.updateConfiscation(13));
         assertFalse(p.homeOwned);assertEquals(0,p.debt);
     }
+
+    @Test void chargingBounds(){
+        LifeState s=new LifeState();s.homeOwned=true;
+        assertTrue(s.inside(1,1,6));assertFalse(s.inside(0,1,6));
+        assertFalse(s.inside(1,4,1));assertFalse(s.inside(1,1,7));
+        s.homeOwned=false;assertFalse(s.inside(1,1,1));
+        for(int i=0;i<900;i++)assertTrue(s.tickPhone(true,false));
+        assertFalse(s.tickPhone(true,false));
+        for(int i=0;i<90;i++)s.tickPhone(false,true);
+        assertEquals(900,s.phoneChargeSeconds);
+    }
 }
