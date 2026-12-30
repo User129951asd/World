@@ -16,6 +16,9 @@ public final class WorldClient implements ClientModInitializer {
     private static boolean firstStatus;
     private int phoneTicks;
     @Override public void onInitializeClient(){
+        ClientPlayNetworking.registerGlobalReceiver(WorldPackets.Skills.ID,(packet,ctx)->ctx.client().execute(()->{
+            if(ctx.client().player!=null)ctx.client().setScreen(new SkillScreen(packet));
+        }));
         ClientPlayNetworking.registerGlobalReceiver(WorldPackets.Desktop.ID,(packet,ctx)->ctx.client().execute(()->{
             if(ctx.client().currentScreen instanceof DeskScreen screen)screen.update(packet);
             else if(ctx.client().currentScreen==null&&ctx.client().player!=null)ctx.client().setScreen(new DeskScreen(packet));
@@ -55,7 +58,7 @@ public final class WorldClient implements ClientModInitializer {
     private void renderHud(DrawContext g){
         MinecraftClient mc=MinecraftClient.getInstance();
         var s=status;
-        if(mc.currentScreen instanceof DeskScreen||mc.currentScreen instanceof ChatPhone||mc.currentScreen instanceof LifeScreen||mc.currentScreen instanceof Arcade||s==null||!s.configured()||mc.player==null||mc.options.hudHidden)return;
+        if(mc.currentScreen instanceof SkillScreen||mc.currentScreen instanceof DeskScreen||mc.currentScreen instanceof ChatPhone||mc.currentScreen instanceof LifeScreen||mc.currentScreen instanceof Arcade||s==null||!s.configured()||mc.player==null||mc.options.hudHidden)return;
         int w=145,h=78,x=mc.getWindow().getScaledWidth()-w-7,y=mc.getWindow().getScaledHeight()-h-7;
         if(x<0||y<0)return;
         g.fill(x,y,x+w,y+h,0xc910161e);

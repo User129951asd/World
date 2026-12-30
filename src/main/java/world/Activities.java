@@ -142,7 +142,7 @@ final class Activities {
             }
         }
         s.lastTalk.put(id,now);s.bonds.put(id,Math.clamp(bond+gain,-100,100));
-        if(gain>0)s.boredom=Math.max(0,s.boredom-2);
+        if(gain>0){s.goodConversations++;s.boredom=Math.max(0,s.boredom-2-LifeState.rank(s.goodConversations));}
         store.get().save(p.getUuid());dialog(p,v,s,name,phrase);return 1;
     }
     private void run(ServerPlayerEntity p,LifeState s,int app,int i){
@@ -162,22 +162,25 @@ final class Activities {
                 if(s.energy<4){say(p,"Нужно отдохнуть.");return;}
                 if(t.stage<2){challenge(p,s,t.job,t.stage+1,now);return;}
                 int pay=150+t.job*12+Math.min(300,s.skills[t.job]*5);
+                pay+=10*LifeState.rank(s.progress()[4]);
                 s.skills[t.job]++;s.cash+=pay;s.energy-=4;
                 say(p,jobs[t.job]+" • Подработка завершена. +"+pay+" ₴");
             }
             case 5->{
-                int[] cost={35,65,45,80,12000,400,350};
+                int[] cost={35,65,45,80,12000,400,350,900};
                 if(i>=cost.length)return;
                 if(i==4&&(s.computer||s.rig.owned!=0)||i==5&&s.editor){say(p,"Уже куплено.");return;}
-                if(!s.debit(cost[i])){say(p,"Недостаточно средств.");return;}
+                int price=cost[i]*(100-2*LifeState.rank(s.completedPayments))/100;
+                if(!s.debit(price)){say(p,"Недостаточно средств.");return;}
                 switch(i){
                     case 0->p.giveItemStack(new ItemStack(Items.BREAD));
                     case 1,2,3->s.restore(new int[]{0,15,10,25}[i]);
                     case 4->{s.computer=true;s.rig.starter();}
+                    case 7->p.giveItemStack(new ItemStack(Fitness.ITEM));
                     case 6->{p.giveItemStack(new ItemStack(Workstations.ITEM));s.deskDelivered=true;}
                     case 5->s.editor=true;
                 }
-                say(p,"Покупка оплачена. −"+cost[i]+" ₴");
+                say(p,"Покупка оплачена. −"+price+" ₴");
             }
             case 6,7->{
                 int k=app-6;
@@ -191,13 +194,14 @@ final class Activities {
                 if(s.energy<5||s.lastVideo>=0&&now-s.lastVideo<1200){say(p,"Для съёмки нужно 5 энергии и минута после предыдущего ролика.");return;}
                 s.energy-=5;s.lastVideo=now;s.posts[k]++;
                 int views=rand.nextInt(30,250+i*50)+s.audience[k]/3;
+                views+=views*LifeState.rank(s.posts[0]+s.posts[1])*3/100;
                 if(s.editor)views+=views/2;
                 views=s.rig.apply(views);
                 int income=s.account&&s.audience[k]>=1000&&views>=500?views/(k==0?10:20):0;
                 s.card+=income;s.audience[k]+=views/20;
                 say(p,"Ролик опубликован • "+views+" просмотров • +"+views/20+" подписчиков • "+income+" ₴");
             }
-            case 8->{for(int j=0;j<12;j++)say(p,jobs[j]+" • опыт "+s.skills[j]);}
+            case 8->net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p,new world.net.WorldPackets.Skills(s.progress(),s.skills));
         }
     }
     private void challenge(ServerPlayerEntity p,LifeState s,int job,int stage,long now){

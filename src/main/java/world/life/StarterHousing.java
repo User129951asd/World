@@ -115,6 +115,9 @@ public final class StarterHousing {
         for(int i=0;i<8;i++)set(w,x+51+i,y+3,z+18,Blocks.GREEN_CONCRETE.getDefaultState());
         for(int i=1;i<=6;i++)set(w,x+57,y+1,z+18+i,Blocks.BARREL.getDefaultState());
         resident(w,x+55,y+1,z+22,20);
+        for(int a=59;a<=62;a++)for(int b=18;b<=26;b++)
+            set(w,x+a,y,z+b,Blocks.RED_TERRACOTTA.getDefaultState());
+        for(int b:new int[]{19,22,25})set(w,x+61,y+1,z+b,world.Fitness.BENCH.getDefaultState());
         var guard=EntityType.IRON_GOLEM.create(w);
         if(guard!=null){guard.refreshPositionAndAngles(x+31.5,y+1,z+14.5,0,0);w.spawnEntity(guard);}
         return best;

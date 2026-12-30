@@ -68,7 +68,7 @@ public final class Rig {
         if(exportQuality>0)return "Сначала опубликуй готовый материал";
         if(finish<0){
             if(s.energy<3)return "Нужно 3 энергии";
-            s.energy-=3;finish=now+20L*Math.max(12,70-power()-Math.min(15,experience));
+            s.energy-=3;finish=now+20L*Math.max(12,72-power()-Math.min(15,experience)-LifeState.rank(s.progress()[0]));
             return "Монтаж начат";
         }
         if(running(now))return "Осталось "+((finish-now+19)/20)+" с";

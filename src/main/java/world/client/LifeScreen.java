@@ -65,20 +65,21 @@ final class LifeScreen extends Screen {
                     for(int i=0;i<tips.length;i++)line(g,tips[i],i);}
                 case 4->{for(int i=0;i<12;i++){int a=x+6+i/6*73,b=y+44+i%6*21;g.fill(a,b,a+71,b+19,0xff29526a);g.drawCenteredTextWithShadow(textRenderer,jobs[i],a+35,b+5,-1);}}
                 case 5->{String[] items={"Хлеб 35","Кофе 65","Батончик 45","Энергетик 80","ПК 12000","Редактор 400"};
-                    for(int i=0;i<6;i++)button(g,items[i]+" ₴",i);button(g,"Стол ПК 350 ₴",6);}
+                    for(int i=0;i<6;i++)button(g,items[i]+" ₴",i);button(g,"Стол ПК 350 ₴",6);button(g,"Тренажёр 900 ₴",7);}
                 case 6,7->{button(g,"Смотреть ленту",0);button(g,"Снять обзор",1);button(g,"Снять влог",2);button(g,"Снять урок",3);button(g,"Мой канал",4);}
-                case 8->button(g,"Опыт по профессиям",0);
+                case 8->button(g,"Древо навыков",0);
                 case 9->{for(int i=0;i<3;i++)button(g,Arcade.titles[i],i);}
             }
         }
         if(page<0&&s.phoneCharge()>0)label(g,"Чаты",116,h-36,-1);
-        label(g,charging?"Отключить":inside(s)?"Зарядить":"Зарядка дома",10,h-36,inside(s)?0xff99eacf:0xffa1aaba);
+        if(page!=5||s.phoneCharge()==0)label(g,charging?"Отключить":inside(s)?"Зарядить":"Зарядка дома",10,h-36,inside(s)?0xff99eacf:0xffa1aaba);
         label(g,"Назад",10,h-19,-1);label(g,"Домой",105,h-19,-1);
     }
     @Override public boolean mouseClicked(double mx,double my,int key){
         int a=(int)mx-x,b=(int)my-y;
         var s=WorldClient.status;
         if(s==null||a<0||a>=156||b<0||b>=h)return false;
+        if(page==5&&b>=191&&b<210&&s.phoneCharge()>0){client.getNetworkHandler().sendChatCommand("life 5 7");close();return true;}
         if(b>=h-24){if(page<0&&a<78)close();else page=-1;return true;}
         if(b>=h-41){if(page<0&&a>=108&&s.phoneCharge()>0){client.getNetworkHandler().sendChatCommand("inbox 0 0");return true;}if(inside(s))charging=!charging;return true;}
         if(page<0&&b>=22&&b<44&&s.phoneCharge()>0){

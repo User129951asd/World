@@ -40,6 +40,7 @@ public final class WorldMod implements ModInitializer {
         }
     };
     private LifeStore store;
+    private final Fitness fitness=new Fitness();
     private final Workstations workstations=new Workstations(()->store);
     private final Map<UUID,Vec3d> lastPositions=new HashMap<>();
     private final Set<UUID> sleeping=new HashSet<>();
@@ -49,6 +50,7 @@ public final class WorldMod implements ModInitializer {
     @Override public void onInitialize(){
         Registry.register(Registries.ITEM,Identifier.of("world","phone"),PHONE);
         WorldPackets.register();
+        fitness.register();
         workstations.register();
         new Activities(()->store,workstations).register();
         ServerLifecycleEvents.SERVER_STARTED.register(server->{store=new LifeStore(server);ticks=0;lastPositions.clear();sleeping.clear();phoneActiveUntil.clear();phoneCharging.clear();});
@@ -140,7 +142,9 @@ public final class WorldMod implements ModInitializer {
         p.sendMessage(Text.literal("Добро пожаловать, "+s.name+"! Открой телефон правой кнопкой мыши."),false);
     }
     private void tick(MinecraftServer server){
-        if(store==null||++ticks%20!=0)return;
+        if(store==null)return;
+        for(var player:server.getPlayerManager().getPlayerList())fitness.tick(player,store);
+        if(++ticks%20!=0)return;
         long day=gameDay(server);
         for(ServerPlayerEntity p:server.getPlayerManager().getPlayerList()){
             try {

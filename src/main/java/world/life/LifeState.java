@@ -43,6 +43,18 @@ public final class LifeState {
     public void migrateComputer(){
         if(computer&&rig.owned==0)rig.starter();
     }
+    public int training,completedPayments,goodConversations;
+    public int[] progress(){
+        return new int[]{Integer.bitCount(rig.owned)+rig.experience,posts[0]+posts[1],goodConversations,
+            training,java.util.Arrays.stream(skills).sum(),completedPayments};
+    }
+    public static int rank(int xp){return xp>=40?4:xp>=20?3:xp>=8?2:xp>=3?1:0;}
+    public boolean exercise(){
+        if(energy<8)return false;
+        energy-=8;training++;boredom=Math.max(0,boredom-5);
+        maxEnergy=Math.max(maxEnergy,100+rank(training)*10);
+        return true;
+    }
     public long lastVideo=-1;
     public boolean tickPhone(boolean active, boolean charging) {
         if(charging) { phoneChargeSeconds=Math.min(900,phoneChargeSeconds+10); return false; }
@@ -101,7 +113,7 @@ public final class LifeState {
     }
     public long repay(long requested) {
         long amount = Math.min(Math.min(Math.max(0, requested), debt), balance());
-        if (debit(amount)) debt -= amount;
+        if (debit(amount)){ debt -= amount;if(amount>0&&debt==0)completedPayments++; }
         if (debt < CONFISCATION_LIMIT) confiscationDay = -1;
         return amount;
     }
