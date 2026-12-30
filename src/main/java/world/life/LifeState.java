@@ -38,6 +38,7 @@ public final class LifeState {
     public int[] audience=new int[2];
     public int[] posts=new int[2];
     public boolean account,computer,editor;
+    public Career career=new Career();
     public Rig rig=new Rig();
     public boolean deskDelivered;
     public void migrateComputer(){

@@ -63,7 +63,7 @@ final class LifeScreen extends Screen {
                     line(g,"Карта "+s.card()+" ₴",6);line(g,"Долг "+s.debt()+" ₴",7);}
                 case 3->{String[] tips={"ПКМ по жителю для","знакомства. Работа","доступна в телефоне.","Для ответа нажми","вариант в чате.","Сон вернёт энергию.","Налог раз в неделю.","Зарядка только дома."};
                     for(int i=0;i<tips.length;i++)line(g,tips[i],i);}
-                case 4->{for(int i=0;i<12;i++){int a=x+6+i/6*73,b=y+44+i%6*21;g.fill(a,b,a+71,b+19,0xff29526a);g.drawCenteredTextWithShadow(textRenderer,jobs[i],a+35,b+5,-1);}}
+                case 4->{button(g,"Трудовой договор",6);for(int i=0;i<12;i++){int a=x+6+i/6*73,b=y+44+i%6*21;g.fill(a,b,a+71,b+19,0xff29526a);g.drawCenteredTextWithShadow(textRenderer,jobs[i],a+35,b+5,-1);}}
                 case 5->{String[] items={"Хлеб 35","Кофе 65","Батончик 45","Энергетик 80","ПК 12000","Редактор 400"};
                     for(int i=0;i<6;i++)button(g,items[i]+" ₴",i);button(g,"Стол ПК 350 ₴",6);button(g,"Тренажёр 900 ₴",7);}
                 case 6,7->{button(g,"Смотреть ленту",0);button(g,"Снять обзор",1);button(g,"Снять влог",2);button(g,"Снять урок",3);button(g,"Мой канал",4);}
@@ -96,6 +96,7 @@ final class LifeScreen extends Screen {
         if(page==2&&i==3){
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new world.net.WorldPackets.Repay(Long.MAX_VALUE));return true;
         }
+        if(page==4&&i==6){client.getNetworkHandler().sendChatCommand("employment 0");return true;}
         if(page==4&&i>=6)return true;
         if(page==4&&a>=78)i+=6;
         if(page==2||page>=4){

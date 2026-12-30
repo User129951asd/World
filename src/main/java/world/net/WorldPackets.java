@@ -9,6 +9,7 @@ import net.minecraft.util.Identifier;
 public final class WorldPackets {
     private WorldPackets() {}
     public static void register() {
+        PayloadTypeRegistry.playS2C().register(Contract.ID,Contract.CODEC);
         PayloadTypeRegistry.playS2C().register(Skills.ID,Skills.CODEC);
         PayloadTypeRegistry.playS2C().register(Desktop.ID,Desktop.CODEC);
         PayloadTypeRegistry.playS2C().register(Inbox.ID,Inbox.CODEC);
@@ -109,6 +110,15 @@ public final class WorldPackets {
         public static final PacketCodec<RegistryByteBuf,Skills> CODEC=new PacketCodec<>(){
             public Skills decode(RegistryByteBuf b){return new Skills(b.readIntArray(6),b.readIntArray(12));}
             public void encode(RegistryByteBuf b,Skills v){b.writeIntArray(v.xp);b.writeIntArray(v.jobs);}
+        };
+        public Id<? extends CustomPayload> getId(){return ID;}
+    }
+
+    public record Contract(String data,String feedback,long day,int hour) implements CustomPayload{
+        public static final CustomPayload.Id<Contract> ID=id("contract");
+        public static final PacketCodec<RegistryByteBuf,Contract> CODEC=new PacketCodec<>(){
+            public Contract decode(RegistryByteBuf b){return new Contract(b.readString(2048),b.readString(256),b.readLong(),b.readInt());}
+            public void encode(RegistryByteBuf b,Contract v){b.writeString(v.data,2048);b.writeString(v.feedback,256);b.writeLong(v.day);b.writeInt(v.hour);}
         };
         public Id<? extends CustomPayload> getId(){return ID;}
     }

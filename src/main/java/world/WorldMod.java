@@ -172,6 +172,8 @@ public final class WorldMod implements ModInitializer {
                     if(s.energy<=0||s.boredom>=100)p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS,45,0,false,false,true));
                     if(s.energy<=0)p.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA,45,0,false,false,true));
                 }
+                String report=s.career.advance(s,day);
+                if(!report.isEmpty()){p.sendMessage(Text.literal(report),false);store.save(id);}
                 long tax=s.accrueTax(day);
                 if(tax>0)p.sendMessage(Text.literal("Налог на дом: "+tax+" ₴. Оплата доступна в приложении банка."),false);
                 long previous=s.confiscationDay;

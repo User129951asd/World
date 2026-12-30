@@ -53,6 +53,8 @@ final class Activities {
         CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("inbox")
             .then(argument("index",IntegerArgumentType.integer(0)).then(argument("reply",IntegerArgumentType.integer(0,3))
                 .executes(ctx->inbox(ctx.getSource().getPlayerOrThrow(),IntegerArgumentType.getInteger(ctx,"index"),IntegerArgumentType.getInteger(ctx,"reply")))))));
+        CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("employment")
+            .then(argument("action",IntegerArgumentType.integer(0,14)).executes(ctx->employment(ctx.getSource().getPlayerOrThrow(),IntegerArgumentType.getInteger(ctx,"action"))))));
         UseEntityCallback.EVENT.register((player,w,hand,entity,hit)->{
             if(!(entity instanceof VillagerEntity v)||player.isSneaking()||hand!=Hand.MAIN_HAND)return ActionResult.PASS;
             if(player instanceof ServerPlayerEntity p){
@@ -145,6 +147,24 @@ final class Activities {
         if(gain>0){s.goodConversations++;s.boredom=Math.max(0,s.boredom-2-LifeState.rank(s.goodConversations));}
         store.get().save(p.getUuid());dialog(p,v,s,name,phrase);return 1;
     }
+    private int employment(ServerPlayerEntity p,int code){
+        LifeState s=store.get().get(p.getUuid());
+        if(!s.configured||s.phoneChargeSeconds<=0||(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE)))return 0;
+        long time=p.getServer().getOverworld().getTimeOfDay(),day=time/24000;
+        int hour=(int)((time/1000+6)%24);
+        Career c=s.career;
+        String note=c.advance(s,day);
+        if(!note.isEmpty())say(p,note);
+        String feedback=switch(code){
+            case 0->"";
+            case 13->c.vacation(day);
+            case 14->c.job<0?"Нет договора":c.quit(day);
+            default->c.hire(code-1,day,hour);
+        };
+        if(code!=0||!note.isEmpty())store.get().save(p.getUuid());
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p,new world.net.WorldPackets.Contract(new com.google.gson.Gson().toJson(c),feedback,day,hour));
+        return 1;
+    }
     private void run(ServerPlayerEntity p,LifeState s,int app,int i){
         long now=p.getServer().getOverworld().getTime();
         switch(app){
@@ -164,7 +184,10 @@ final class Activities {
                 int pay=150+t.job*12+Math.min(300,s.skills[t.job]*5);
                 pay+=10*LifeState.rank(s.progress()[4]);
                 s.skills[t.job]++;s.cash+=pay;s.energy-=4;
-                say(p,jobs[t.job]+" • Подработка завершена. +"+pay+" ₴");
+                say(p,jobs[t.job]+" • Задание завершено. +"+pay+" ₴");
+                long calendar=p.getServer().getOverworld().getTimeOfDay();
+                String progress=s.career.credit(s,t.job,calendar/24000,(int)((calendar/1000+6)%24));
+                if(!progress.isEmpty())say(p,progress);
             }
             case 5->{
                 int[] cost={35,65,45,80,12000,400,350,900};
