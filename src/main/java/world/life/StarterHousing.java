@@ -108,7 +108,7 @@ public final class StarterHousing {
                 bed(w,xp,y+1,zp);
                 resident(w,xx+2+j,y+1,z+5,i*4+j);
             }
-            for(int j=1;j<=3;j++)set(w,xx-2,y+j,z+10,Blocks.POLISHED_ANDESITE_WALL.getDefaultState());
+            for(int j=1;j<=3;j++)set(w,xx-2,y+j,z+10,Blocks.ANDESITE_WALL.getDefaultState());
             set(w,xx-2,y+4,z+10,Blocks.SEA_LANTERN.getDefaultState());
         }
         build(w,x+51,y,z+18,r);

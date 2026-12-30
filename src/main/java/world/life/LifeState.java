@@ -30,6 +30,7 @@ public final class LifeState {
     public boolean inside(int x,int y,int z){
         return homeOwned&&x>homeX&&x<homeX+7&&z>homeZ&&z<homeZ+7&&y>homeY&&y<homeY+4;
     }
+    public java.util.Map<String,String> contacts=new java.util.LinkedHashMap<>();
     public int[] skills=new int[12];
     public java.util.Map<String,Integer> bonds=new java.util.HashMap<>();
     public java.util.Map<String,Long> lastTalk=new java.util.HashMap<>();

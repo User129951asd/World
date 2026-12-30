@@ -9,6 +9,7 @@ import net.minecraft.util.Identifier;
 public final class WorldPackets {
     private WorldPackets() {}
     public static void register() {
+        PayloadTypeRegistry.playS2C().register(Dialog.ID,Dialog.CODEC);
         PayloadTypeRegistry.playS2C().register(Status.ID,Status.CODEC);
         PayloadTypeRegistry.playC2S().register(Create.ID,Create.CODEC);
         PayloadTypeRegistry.playC2S().register(Repay.ID,Repay.CODEC);
@@ -67,5 +68,16 @@ public final class WorldPackets {
             public void encode(RegistryByteBuf b,OpenPhone v){}
         };
         @Override public Id<? extends CustomPayload> getId(){return ID;}
+    }
+
+    public record Dialog(int entity,String name,int bond,String phrase,boolean contact) implements CustomPayload {
+        public static final CustomPayload.Id<Dialog> ID=id("dialog");
+        public static final PacketCodec<RegistryByteBuf,Dialog> CODEC=new PacketCodec<>(){
+            public Dialog decode(RegistryByteBuf b){return new Dialog(b.readVarInt(),b.readString(128),b.readInt(),b.readString(256),b.readBoolean());}
+            public void encode(RegistryByteBuf b,Dialog d){
+                b.writeVarInt(d.entity);b.writeString(d.name,128);b.writeInt(d.bond);b.writeString(d.phrase,256);b.writeBoolean(d.contact);
+            }
+        };
+        public Id<? extends CustomPayload> getId(){return ID;}
     }
 }

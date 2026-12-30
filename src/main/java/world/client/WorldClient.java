@@ -16,6 +16,10 @@ public final class WorldClient implements ClientModInitializer {
     private static boolean firstStatus;
     private int phoneTicks;
     @Override public void onInitializeClient(){
+        ClientPlayNetworking.registerGlobalReceiver(WorldPackets.Dialog.ID,(packet,ctx)->ctx.client().execute(()->{
+            if(ctx.client().player!=null&&(ctx.client().currentScreen==null||ctx.client().currentScreen instanceof Conversation))
+                ctx.client().setScreen(new Conversation(packet));
+        }));
         ClientPlayNetworking.registerGlobalReceiver(WorldPackets.Status.ID,(packet,ctx)->ctx.client().execute(()->{
             boolean newlyConfigured=status!=null&&!status.configured()&&packet.configured();
             status=packet;

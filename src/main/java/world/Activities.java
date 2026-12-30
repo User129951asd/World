@@ -46,6 +46,9 @@ final class Activities {
                 p.giveItemStack(new ItemStack(new Item[]{Items.BREAD,Items.APPLE,Items.POTATO,Items.CARROT}[i]));
                 store.get().save(p.getUuid());return 1;
             }))));
+        CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("talk")
+            .then(argument("target",IntegerArgumentType.integer()).then(argument("choice",IntegerArgumentType.integer(0,6))
+                .executes(ctx->talk(ctx.getSource().getPlayerOrThrow(),IntegerArgumentType.getInteger(ctx,"target"),IntegerArgumentType.getInteger(ctx,"choice")))))));
         UseEntityCallback.EVENT.register((player,w,hand,entity,hit)->{
             if(!(entity instanceof VillagerEntity v)||player.isSneaking()||hand!=Hand.MAIN_HAND)return ActionResult.PASS;
             if(player instanceof ServerPlayerEntity p){
@@ -66,17 +69,47 @@ final class Activities {
                     }
                     p.sendMessage(sale,false);return ActionResult.SUCCESS;
                 }
-                long now=w.getTime();
-                int score=s.bonds.getOrDefault(id,0);
-                if(now-s.lastTalk.getOrDefault(id,-1000L)>=600){
-                    s.lastTalk.put(id,now);score=Math.min(100,score+2);
-                    s.bonds.put(id,score);s.boredom=Math.max(0,s.boredom-2);
-                }
-                say(p,name+" • "+(score>=30?"Друг":"Знакомый")+" "+score+"/100");
-                say(p,(score>=30?"Радуюсь каждой нашей встрече! ": "Привет! ")+moods[n%4]+"  [Shift + ПКМ для торговли]");
+                dialog(p,v,s,name,moods[n%4]);
             }
             return ActionResult.SUCCESS;
         });
+    }
+    private void dialog(ServerPlayerEntity p,VillagerEntity v,LifeState s,String name,String phrase){
+        String id=v.getUuidAsString();
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p,new world.net.WorldPackets.Dialog(
+            v.getId(),name.substring(0,Math.min(100,name.length())),s.bonds.getOrDefault(id,0),phrase,s.contacts.containsKey(id)));
+    }
+    private int talk(ServerPlayerEntity p,int entity,int choice){
+        if(!(p.getWorld().getEntityById(entity) instanceof VillagerEntity v)||!v.isAlive()||p.squaredDistanceTo(v)>36||!p.canSee(v))return 0;
+        LifeState s=store.get().get(p.getUuid());
+        if(!s.configured||v.getCommandTags().contains("world_grocer"))return 0;
+        String id=v.getUuidAsString();
+        int n=Math.floorMod(id.hashCode(),names.length),m=n%4;
+        String name=v.hasCustomName()?v.getName().getString():names[n];
+        int bond=s.bonds.getOrDefault(id,0),gain=0;
+        long now=p.getWorld().getTime();
+        if(now-s.lastTalk.getOrDefault(id,-1000L)<80){
+            dialog(p,v,s,name,"Дай мне секунду подумать.");return 0;
+        }
+        String phrase;
+        switch(choice){
+            case 0->{gain=2;phrase=bond<0?"Пока не хочется говорить об этом.":"Спасибо, что спросил. "+moods[m];}
+            case 1->{gain=m==1?-1:3;phrase=m==1?"Извини, сейчас совсем не до шуток.":"Ха! Вот это я завтра расскажу друзьям.";}
+            case 2->{gain=3;phrase=new String[]{"Знаю тропу к воде. Там особенно тихо на закате.","Я люблю мастерить мебель по выходным.","Хочу снять ролик про нашу улицу.","Выбираю видеокарту. Люблю собирать компьютеры."}[m];}
+            case 3->{
+                if(!p.getMainHandStack().isOf(Items.APPLE)){dialog(p,v,s,name,"Возьми яблоко в основную руку перед разговором.");return 0;}
+                p.getMainHandStack().decrement(1);gain=5;phrase="Спасибо! Как раз собираюсь перекусить.";
+            }
+            case 4->{gain=bond<0?Math.min(5,-bond):0;phrase=bond<0?"Спасибо, что признал ошибку.":"Всё хорошо, мы ведь не ссорились.";}
+            case 5->{gain=-6;phrase="Зачем так грубо? Мне это неприятно.";}
+            default->{
+                if(bond>=15){s.contacts.put(id,name);phrase="Запиши мой номер: "+Integer.toUnsignedString(id.hashCode());}
+                else phrase="Давай сначала познакомимся поближе.";
+            }
+        }
+        s.lastTalk.put(id,now);s.bonds.put(id,Math.clamp(bond+gain,-100,100));
+        if(gain>0)s.boredom=Math.max(0,s.boredom-2);
+        store.get().save(p.getUuid());dialog(p,v,s,name,phrase);return 1;
     }
     private void run(ServerPlayerEntity p,LifeState s,int app,int i){
         long now=p.getServer().getOverworld().getTime();
