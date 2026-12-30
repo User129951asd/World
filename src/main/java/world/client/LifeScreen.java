@@ -72,6 +72,7 @@ final class LifeScreen extends Screen {
                 case 10->{for(int i=3;i<6;i++)button(g,Arcade.titles[i],i-3);}
             }
         }
+        if(page<0&&s.phoneCharge()>0)label(g,"Чаты",116,h-36,-1);
         label(g,charging?"Отключить":inside(s)?"Зарядить":"Зарядка дома",10,h-36,inside(s)?0xff99eacf:0xffa1aaba);
         label(g,"Назад",10,h-19,-1);label(g,"Домой",105,h-19,-1);
     }
@@ -80,7 +81,7 @@ final class LifeScreen extends Screen {
         var s=WorldClient.status;
         if(s==null||a<0||a>=156||b<0||b>=h)return false;
         if(b>=h-24){if(page<0&&a<78)close();else page=-1;return true;}
-        if(b>=h-41){if(inside(s))charging=!charging;return true;}
+        if(b>=h-41){if(page<0&&a>=108&&s.phoneCharge()>0){client.getNetworkHandler().sendChatCommand("inbox 0 0");return true;}if(inside(s))charging=!charging;return true;}
         if(page<0&&b>=22&&b<44&&s.phoneCharge()>0){
             if(a>=126&&s.computer()&&inside(s))page=10;
             else if(a>=85)page=9;

@@ -9,6 +9,7 @@ import net.minecraft.util.Identifier;
 public final class WorldPackets {
     private WorldPackets() {}
     public static void register() {
+        PayloadTypeRegistry.playS2C().register(Inbox.ID,Inbox.CODEC);
         PayloadTypeRegistry.playS2C().register(Dialog.ID,Dialog.CODEC);
         PayloadTypeRegistry.playS2C().register(Status.ID,Status.CODEC);
         PayloadTypeRegistry.playC2S().register(Create.ID,Create.CODEC);
@@ -76,6 +77,17 @@ public final class WorldPackets {
             public Dialog decode(RegistryByteBuf b){return new Dialog(b.readVarInt(),b.readString(128),b.readInt(),b.readString(256),b.readBoolean());}
             public void encode(RegistryByteBuf b,Dialog d){
                 b.writeVarInt(d.entity);b.writeString(d.name,128);b.writeInt(d.bond);b.writeString(d.phrase,256);b.writeBoolean(d.contact);
+            }
+        };
+        public Id<? extends CustomPayload> getId(){return ID;}
+    }
+
+    public record Inbox(int index,int count,String name,String message) implements CustomPayload {
+        public static final CustomPayload.Id<Inbox> ID=id("inbox");
+        public static final PacketCodec<RegistryByteBuf,Inbox> CODEC=new PacketCodec<>(){
+            public Inbox decode(RegistryByteBuf b){return new Inbox(b.readVarInt(),b.readVarInt(),b.readString(128),b.readString(512));}
+            public void encode(RegistryByteBuf b,Inbox d){
+                b.writeVarInt(d.index);b.writeVarInt(d.count);b.writeString(d.name,128);b.writeString(d.message,512);
             }
         };
         public Id<? extends CustomPayload> getId(){return ID;}

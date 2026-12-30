@@ -49,6 +49,9 @@ final class Activities {
         CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("talk")
             .then(argument("target",IntegerArgumentType.integer()).then(argument("choice",IntegerArgumentType.integer(0,6))
                 .executes(ctx->talk(ctx.getSource().getPlayerOrThrow(),IntegerArgumentType.getInteger(ctx,"target"),IntegerArgumentType.getInteger(ctx,"choice")))))));
+        CommandRegistrationCallback.EVENT.register((d,r,e)->d.register(literal("inbox")
+            .then(argument("index",IntegerArgumentType.integer(0)).then(argument("reply",IntegerArgumentType.integer(0,3))
+                .executes(ctx->inbox(ctx.getSource().getPlayerOrThrow(),IntegerArgumentType.getInteger(ctx,"index"),IntegerArgumentType.getInteger(ctx,"reply")))))));
         UseEntityCallback.EVENT.register((player,w,hand,entity,hit)->{
             if(!(entity instanceof VillagerEntity v)||player.isSneaking()||hand!=Hand.MAIN_HAND)return ActionResult.PASS;
             if(player instanceof ServerPlayerEntity p){
@@ -73,6 +76,35 @@ final class Activities {
             }
             return ActionResult.SUCCESS;
         });
+    }
+    private int inbox(ServerPlayerEntity p,int index,int reply){
+        LifeState s=store.get().get(p.getUuid());
+        if(!s.configured||s.phoneChargeSeconds<=0||(!p.getMainHandStack().isOf(WorldMod.PHONE)&&!p.getOffHandStack().isOf(WorldMod.PHONE)))return 0;
+        int count=s.contacts.size();
+        String name="Нет контактов",message="Познакомься с жителем и попроси его номер.";
+        if(count>0){
+            if(index>=count)return 0;
+            String id=new ArrayList<>(s.contacts.keySet()).get(index);
+            name=s.contacts.get(id);
+            long now=p.getServer().getOverworld().getTime();
+            int bond=s.bonds.getOrDefault(id,0);
+            if(reply>0&&now-s.lastTalk.getOrDefault(id,-1000L)>=100){
+                String outgoing=new String[]{"","Как проходит день?","Есть новости!","Я рядом, если нужно."}[reply];
+                String answer=bond<0?"Не хочу сейчас общаться.":switch(reply){
+                    case 1->moods[Math.floorMod(id.hashCode(),names.length)%4];
+                    case 2->bond>=30?"Давай встретимся, расскажешь подробнее!":"Интересно, что у тебя нового?";
+                    default->"Спасибо, мне очень приятно это слышать.";
+                };
+                s.messages.put(id,"Ты: "+outgoing+"\n\n"+answer);
+                if(bond>=0&&bond<40)s.bonds.put(id,bond+1);
+                s.lastTalk.put(id,now);s.boredom=Math.max(0,s.boredom-1);
+                store.get().save(p.getUuid());
+            }
+            message=s.messages.getOrDefault(id,"Номер "+Integer.toUnsignedString(id.hashCode())+"\nНапиши первым.");
+            if(reply>0&&now-s.lastTalk.getOrDefault(id,-1000L)<100)message+="\n\nПауза между сообщениями 5 с.";
+        }
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p,new world.net.WorldPackets.Inbox(index,count,name.substring(0,Math.min(100,name.length())),message));
+        return 1;
     }
     private void dialog(ServerPlayerEntity p,VillagerEntity v,LifeState s,String name,String phrase){
         String id=v.getUuidAsString();

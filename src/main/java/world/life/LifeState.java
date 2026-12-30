@@ -31,6 +31,7 @@ public final class LifeState {
         return homeOwned&&x>homeX&&x<homeX+7&&z>homeZ&&z<homeZ+7&&y>homeY&&y<homeY+4;
     }
     public java.util.Map<String,String> contacts=new java.util.LinkedHashMap<>();
+    public java.util.Map<String,String> messages=new java.util.HashMap<>();
     public int[] skills=new int[12];
     public java.util.Map<String,Integer> bonds=new java.util.HashMap<>();
     public java.util.Map<String,Long> lastTalk=new java.util.HashMap<>();
